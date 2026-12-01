@@ -14,6 +14,7 @@ function LoginForm() {
   const [mostrarPassword, setMostrarPassword] = useState(false);
   const [mostrarAyuda, setMostrarAyuda] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
   const [logueando, setLogueando] = useState<string | null>(null);
@@ -114,6 +115,8 @@ function LoginForm() {
       setTimeout(() => router.push(destinoPara(data.rol)), 200);
     } catch (e: any) {
       setErr(e.message);
+      setTurnstileToken(null);
+      setTurnstileResetKey((k) => k + 1);
     } finally {
       setLoading(false);
     }
@@ -233,6 +236,7 @@ function LoginForm() {
             {/* Widget de protección anti-bots (Cloudflare Turnstile) */}
             <div className="flex justify-center">
               <TurnstileWidget
+                resetKey={turnstileResetKey}
                 onSuccess={(token) => setTurnstileToken(token)}
                 onExpire={() => setTurnstileToken(null)}
                 onError={() => setTurnstileToken(null)}

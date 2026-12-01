@@ -48,6 +48,7 @@ export default function PaginaRegistro() {
   const [inicioProceso, setInicioProceso] = useState("");
   const [motivo, setMotivo] = useState("");
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [enviando, setEnviando] = useState(false);
   const [acepta, setAcepta] = useState(false);
   const [r, setR] = useState<Resultado | null>(null);
@@ -130,9 +131,13 @@ export default function PaginaRegistro() {
         });
       } else {
         setR({ estado: "error", mensaje: data.error ?? "No se pudo enviar la solicitud.", campos: data.campos });
+        setTurnstileToken(null);
+        setTurnstileResetKey((k) => k + 1);
       }
     } catch {
       setR({ estado: "error", mensaje: "Error de red. Intente nuevamente." });
+      setTurnstileToken(null);
+      setTurnstileResetKey((k) => k + 1);
     } finally {
       setEnviando(false);
     }
@@ -346,6 +351,7 @@ export default function PaginaRegistro() {
 
           <div className="flex justify-center">
             <TurnstileWidget
+              resetKey={turnstileResetKey}
               onSuccess={(token) => setTurnstileToken(token)}
               onExpire={() => setTurnstileToken(null)}
               onError={() => setTurnstileToken(null)}

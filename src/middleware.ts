@@ -95,6 +95,12 @@ export async function middleware(req: NextRequest) {
     return NextResponse.json({ error: "Cabecera no permitida" }, { status: 403 });
   }
 
+  // Esta aplicación no usa Server Actions; rechazar peticiones con cabecera Next-Action
+  // (bots/escáneres probando IDs como "x" o "y") antes de que Next.js lance excepciones.
+  if (req.headers.has("next-action")) {
+    return NextResponse.json({ error: "Acción no permitida" }, { status: 400 });
+  }
+
   const ruta = req.nextUrl.pathname;
   const esApi = ruta.startsWith("/api/");
 
@@ -220,21 +226,6 @@ function cookieBorrada() {
 
 export const config = {
   matcher: [
-    "/admin/:path*",
-    "/portal/:path*",
-    "/api/personas/:path*",
-    "/api/usuarios/:path*",
-    "/api/exportar/:path*",
-    "/api/importar/:path*",
-    "/api/auditoria/:path*",
-    "/api/respaldar/:path*",
-    "/api/registros/:path*",
-    "/api/noticias/:path*",
-    "/api/mis-datos/:path*",
-    "/kardex/:path*",
-    "/api/kardex/:path*",
-    "/api/carreras/:path*",
-    "/api/solicitudes/:path*",
-    "/api/correo/:path*",
+    "/((?!_next/static|_next/image|favicon.ico|2png/|videos/).*)",
   ],
 };
