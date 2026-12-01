@@ -157,7 +157,7 @@ function PanelDetalleSector({
     margen: { top: 8, right: 8, bottom: 8, left: 8 },
     innerRadius: 48,
     outerRadius: 88,
-    paddingAngle: 2,
+    paddingAngle: detalle.length > 1 ? 2 : 0,
     sectorHover,
     setSectorHover,
     interactivo: !compacto,
@@ -275,7 +275,7 @@ export default function GraficoSector({
       : { top: 8, right: 96, bottom: 8, left: 96 },
     innerRadius: esMovil ? 44 : 50,
     outerRadius: esMovil ? 78 : 85,
-    paddingAngle: 3,
+    paddingAngle: datos.length > 1 ? 3 : 0,
     sectorHover,
     setSectorHover,
     onSelect: (i) => {

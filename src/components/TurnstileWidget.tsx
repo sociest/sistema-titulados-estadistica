@@ -64,6 +64,7 @@ export default function TurnstileWidget({
     }
 
     let scriptEl: HTMLScriptElement | null = null;
+    let existingScript: HTMLScriptElement | null = null;
 
     const renderWidget = () => {
       if (!window.turnstile || !containerRef.current) return;
@@ -97,7 +98,7 @@ export default function TurnstileWidget({
       renderWidget();
     } else {
       const scriptId = "cf-turnstile-script";
-      let existingScript = document.getElementById(scriptId) as HTMLScriptElement | null;
+      existingScript = document.getElementById(scriptId) as HTMLScriptElement | null;
 
       if (!existingScript) {
         scriptEl = document.createElement("script");
@@ -115,6 +116,7 @@ export default function TurnstileWidget({
     }
 
     return () => {
+      existingScript?.removeEventListener("load", renderWidget);
       if (widgetIdRef.current && window.turnstile) {
         try {
           window.turnstile.remove(widgetIdRef.current);

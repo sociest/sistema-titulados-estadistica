@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft, Plus, Pencil, Trash2, X, Loader2, CheckCircle2, AlertTriangle,
-  UserPlus, Users, ShieldCheck, KeyRound, EyeOff,
+  ArrowLeft, Pencil, Trash2, X, Loader2,
+  UserPlus, KeyRound, Eye, EyeOff,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import LoadingOverlay from "@/components/LoadingOverlay";
+import InfoTooltip from "@/components/InfoTooltip";
 
 /**
  * Gestión de usuarios administradores (PDF 4.2: "alta, baja, cambio de contraseña").
@@ -50,6 +51,8 @@ export default function AdminUsuariosPage() {
     nombre: "", correo: "", ci: "", rol: "admin", estado: "activo", password: "",
   });
   const [passwordActual, setPasswordActual] = useState("");
+  const [mostrarClaveForm, setMostrarClaveForm] = useState(false);
+  const [mostrarClaveActual, setMostrarClaveActual] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [msg, setMsg] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
   const [campoError, setCampoError] = useState<Record<string, string[]>>({});
@@ -72,12 +75,12 @@ export default function AdminUsuariosPage() {
 
   const abrirNuevo = () => {
     setForm({ nombre: "", correo: "", ci: "", rol: "admin", estado: "activo", password: "" });
-    setEditando(null); setCampoError({}); setMsg(null); setModal("nuevo");
+    setEditando(null); setCampoError({}); setMsg(null); setMostrarClaveForm(false); setModal("nuevo");
   };
 
   const abrirEditar = (u: Usuario) => {
     setForm({ nombre: u.nombre, correo: u.correo, ci: u.ci ?? "", rol: u.rol, estado: u.estado, password: "" });
-    setEditando(u); setCampoError({}); setMsg(null); setModal("editar");
+    setEditando(u); setCampoError({}); setMsg(null); setMostrarClaveForm(false); setModal("editar");
   };
 
   const enviar = async () => {
@@ -148,11 +151,16 @@ export default function AdminUsuariosPage() {
               <ArrowLeft className="w-4 h-4" /> Dashboard
             </Link>
             <div>
-              <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+              <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
                 Usuarios del sistema
+                <InfoTooltip
+                  side="bottom"
+                  title="Seguridad de acceso"
+                  content="Las contraseñas se almacenan cifradas con scrypt y nunca se exponen al navegador. Cambiar estado o contraseña revoca automáticamente las sesiones activas."
+                />
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Acceso al sistema · Módulo 4.2 de la especificación
+                Administración de cuentas y roles operativos
               </p>
             </div>
           </div>
@@ -161,7 +169,7 @@ export default function AdminUsuariosPage() {
           </button>
         </div>
 
-        {msg && !modal && (
+        {msg && modal === "cerrado" && (
           <div className="text-xs px-3 py-2 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300">
             {msg.texto}
           </div>
@@ -213,7 +221,7 @@ export default function AdminUsuariosPage() {
                           className="p-2 text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 rounded-lg transition">
                           <Pencil className="w-4 h-4" />
                         </button>
-                        <button onClick={() => { setEditando(u); setForm((f) => ({ ...f, password: "" })); setPasswordActual(""); setMsg(null); setModal("password"); }} title="Cambiar contraseña"
+                        <button onClick={() => { setEditando(u); setForm((f) => ({ ...f, password: "" })); setPasswordActual(""); setMostrarClaveForm(false); setMostrarClaveActual(false); setMsg(null); setModal("password"); }} title="Cambiar contraseña"
                           className="p-2 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950 rounded-lg transition">
                           <KeyRound className="w-4 h-4" />
                         </button>
@@ -232,14 +240,6 @@ export default function AdminUsuariosPage() {
           </div>
         </div>
 
-        <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-xl px-4 py-3 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
-          <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0" />
-          <p>
-            Las contraseñas se guardan cifradas con <b>scrypt</b> y nunca se muestran ni se envían
-            al navegador. Si un usuario tiene CI registrada, esa persona también podrá entrar al
-            sistema con su cédula y contraseña.
-          </p>
-        </div>
       </div>
 
       {/* Modales */}
@@ -275,8 +275,14 @@ export default function AdminUsuariosPage() {
               </label>
 
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                Cédula (opcional)
-                <input value={form.ci} onChange={(e) => setForm({ ...form, ci: e.target.value })} className={inp} placeholder="Para que pueda entrar con su CI" />
+                <span className="inline-flex items-center gap-1.5">
+                  Cédula (opcional)
+                  <InfoTooltip
+                    icon="help"
+                    content="Si registra una cédula, este usuario también podrá iniciar sesión ingresando su número de CI."
+                  />
+                </span>
+                <input value={form.ci} onChange={(e) => setForm({ ...form, ci: e.target.value })} className={inp} placeholder="Opcional" />
                 {err("ci") && <span className={errMsg}>{err("ci")}</span>}
               </label>
 
@@ -299,21 +305,32 @@ export default function AdminUsuariosPage() {
               </div>
 
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                Contraseña {modal === "nuevo" ? "*" : "(dejar vacío para no cambiarla)"}
-                <input
-                  type="text"
-                  name="clave_usuario_admin"
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  className={`${inp} input-secret-masked`}
-                  style={{ WebkitTextSecurity: "disc" } as React.CSSProperties}
-                  autoComplete="off"
-                  data-lpignore="true"
-                  data-1p-ignore="true"
-                  data-bwignore="true"
-                  data-form-type="other"
-                  spellCheck={false}
-                />
+                Contraseña {modal === "nuevo" ? "*" : "(opcional)"}
+                <div className="relative mt-1">
+                  <input
+                    type="text"
+                    name="clave_usuario_admin"
+                    value={form.password}
+                    onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    className={`w-full pl-3 pr-10 py-2 text-sm rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600${!mostrarClaveForm ? " input-secret-masked" : ""}`}
+                    style={!mostrarClaveForm ? ({ WebkitTextSecurity: "disc" } as React.CSSProperties) : undefined}
+                    autoComplete="off"
+                    data-lpignore="true"
+                    data-1p-ignore="true"
+                    data-bwignore="true"
+                    data-form-type="other"
+                    spellCheck={false}
+                  />
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={() => setMostrarClaveForm((v) => !v)}
+                    aria-label={mostrarClaveForm ? "Ocultar contraseña" : "Ver contraseña"}
+                    className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  >
+                    {mostrarClaveForm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
                 {err("password") && <span className={errMsg}>{err("password")}</span>}
                 {modal === "nuevo" && <span className="block mt-1 text-[10px] text-slate-400">Mínimo 8 caracteres.</span>}
               </label>
@@ -350,37 +367,59 @@ export default function AdminUsuariosPage() {
               )}
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
                 Su contraseña actual (confirmación) *
-                <input
-                  type="text"
-                  name="confirmacion_admin_actual"
-                  value={passwordActual}
-                  onChange={(e) => setPasswordActual(e.target.value)}
-                  className={`${inp} input-secret-masked`}
-                  style={{ WebkitTextSecurity: "disc" } as React.CSSProperties}
-                  autoComplete="off"
-                  data-lpignore="true"
-                  data-1p-ignore="true"
-                  data-bwignore="true"
-                  data-form-type="other"
-                  spellCheck={false}
-                />
+                <div className="relative mt-1">
+                  <input
+                    type="text"
+                    name="confirmacion_admin_actual"
+                    value={passwordActual}
+                    onChange={(e) => setPasswordActual(e.target.value)}
+                    className={`w-full pl-3 pr-10 py-2 text-sm rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600${!mostrarClaveActual ? " input-secret-masked" : ""}`}
+                    style={!mostrarClaveActual ? ({ WebkitTextSecurity: "disc" } as React.CSSProperties) : undefined}
+                    autoComplete="off"
+                    data-lpignore="true"
+                    data-1p-ignore="true"
+                    data-bwignore="true"
+                    data-form-type="other"
+                    spellCheck={false}
+                  />
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={() => setMostrarClaveActual((v) => !v)}
+                    aria-label={mostrarClaveActual ? "Ocultar contraseña actual" : "Ver contraseña actual"}
+                    className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  >
+                    {mostrarClaveActual ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </label>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
                 Nueva contraseña *
-                <input
-                  type="text"
-                  name="nueva_clave_usuario"
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  className={`${inp} input-secret-masked`}
-                  style={{ WebkitTextSecurity: "disc" } as React.CSSProperties}
-                  autoComplete="off"
-                  data-lpignore="true"
-                  data-1p-ignore="true"
-                  data-bwignore="true"
-                  data-form-type="other"
-                  spellCheck={false}
-                />
+                <div className="relative mt-1">
+                  <input
+                    type="text"
+                    name="nueva_clave_usuario"
+                    value={form.password}
+                    onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    className={`w-full pl-3 pr-10 py-2 text-sm rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600${!mostrarClaveForm ? " input-secret-masked" : ""}`}
+                    style={!mostrarClaveForm ? ({ WebkitTextSecurity: "disc" } as React.CSSProperties) : undefined}
+                    autoComplete="off"
+                    data-lpignore="true"
+                    data-1p-ignore="true"
+                    data-bwignore="true"
+                    data-form-type="other"
+                    spellCheck={false}
+                  />
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={() => setMostrarClaveForm((v) => !v)}
+                    aria-label={mostrarClaveForm ? "Ocultar nueva contraseña" : "Ver nueva contraseña"}
+                    className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  >
+                    {mostrarClaveForm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
                 <span className="block mt-1 text-[10px] text-slate-400">Mínimo 8 caracteres.</span>
               </label>
             </div>

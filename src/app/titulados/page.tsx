@@ -13,10 +13,17 @@ export default function TituladosPage() {
   const [noticias, setNoticias] = useState<NoticiaPublica[] | null>(null);
 
   useEffect(() => {
-    fetch("/api/noticias")
+    const controller = new AbortController();
+    fetch("/api/noticias", { signal: controller.signal })
       .then((r) => r.json())
-      .then((d) => setNoticias(Array.isArray(d) ? d : []))
-      .catch(() => setNoticias([]));
+      .then((d) => {
+        if (!controller.signal.aborted) setNoticias(Array.isArray(d) ? d : []);
+      })
+      .catch((err) => {
+        if ((err as { name?: string })?.name === "AbortError") return;
+        setNoticias([]);
+      });
+    return () => controller.abort();
   }, []);
 
   // Guarda la posición de scroll al entrar a una noticia/convocatoria o a los KPIs,

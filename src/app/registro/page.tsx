@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { GraduationCap, Loader2, AlertTriangle, CheckCircle2 } from "lucide-react";
 import TurnstileWidget from "@/components/TurnstileWidget";
+import InfoTooltip from "@/components/InfoTooltip";
 
 /**
  * /registro  ·  Alta pública de egresados (decisión D5, opción B).
@@ -40,9 +41,6 @@ export default function PaginaRegistro() {
     genero: "PREFIERO_NO_DECIR",
     correoElectronico: "",
     telefono: "",
-    semestreIngreso: "",
-    semestreEgreso: "",
-    anioEgreso: "",
     anioTitulacion: "",
     modalidadTitulacion: "",
   } as Record<string, string>);
@@ -93,9 +91,6 @@ export default function PaginaRegistro() {
     };
     const opcionales: Array<[string, string]> = [
       ["telefono", f.telefono],
-      ["semestreIngreso", f.semestreIngreso],
-      ["semestreEgreso", f.semestreEgreso],
-      ["anioEgreso", f.anioEgreso],
       ["anioTitulacion", f.anioTitulacion],
       ["modalidadTitulacion", f.modalidadTitulacion],
     ];
@@ -158,78 +153,29 @@ export default function PaginaRegistro() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 mb-4 text-sm leading-relaxed">
-          <p>
-            Complete el formulario para que la Carrera de Estadística lo contacte. Su
-            solicitud <strong>no</strong> queda activa al enviarla: primero se verifica su
-            correo y después un administrador revisa los datos.
-          </p>
-        </div>
-
-        {/* ── Aviso de privacidad (ISO/IEC 27701:2025 · Ley 1405 art. 5) ────────
-            Va ANTES de los campos y no en un enlace aparte: el aviso de privacidad
-            solo informa si se lee antes de entregar los datos. El enlace legal
-            completo puede estar al final, pero no puede sustituir a esto. */}
+        {/* ── Aviso de privacidad (ISO/IEC 27701:2025 · Ley 1405 art. 5) ──────── */}
         <section
           aria-labelledby="aviso-titulo"
-          className="rounded-2xl border border-blue-200 dark:border-blue-900 bg-blue-50/50 dark:bg-blue-950/30 p-6 mb-4 text-sm leading-relaxed"
+          className="rounded-2xl border border-blue-200 dark:border-blue-900 bg-blue-50/50 dark:bg-blue-950/30 p-5 mb-5 text-xs sm:text-sm leading-relaxed space-y-2"
         >
-          <h2 id="aviso-titulo" className="font-black text-base mb-3">
-            Aviso de privacidad y consentimiento
-          </h2>
-          <dl className="space-y-2.5">
-            <div>
-              <dt className="font-bold inline">Responsable del tratamiento:</dt>{" "}
-              <dd className="inline">
-                Carrera de Estadística, Facultad de Ciencias, Universidad Mayor de San Andrés.
-              </dd>
-            </div>
-            <div>
-              <dt className="font-bold inline">Datos que se recogen:</dt>{" "}
-              <dd className="inline">
-                nombre, cédula de identidad, género, correo, teléfono, semestre y año de
-                ingreso/egreso, situación de titulación, situación laboral, sector, ocupación
-                y ciudad donde trabaja. No se recoge información distinta de la necesaria para
-                los fines indicados.
-              </dd>
-            </div>
-            <div>
-              <dt className="font-bold inline">Finalidad del tratamiento:</dt>{" "}
-              <dd className="inline">
-                mantener el registro institucional de titulados y egresados, elaborar las
-                estadísticas de empleabilidad e inserción laboral de la carrera y mantenerle
-                informada sobre actividades de la carrera. Los datos <strong>no</strong> se
-                ceden a terceros ni se usan con fines ajenos a estos.
-              </dd>
-            </div>
-            <div>
-              <dt className="font-bold inline">Base jurídica:</dt>{" "}
-              <dd className="inline">
-                su consentimiento expreso, que es la causa que legitimiza el tratamiento.
-                Puede revocarlo en cualquier momento desde el portal o escribiendo a la
-                Carrera.
-              </dd>
-            </div>
-            <div>
-              <dt className="font-bold inline">Conservación:</dt>{" "}
-              <dd className="inline">
-                mientras figure en el registro institucional de la carrera. Los indicadores
-                estadísticos que se publican son únicamente conteos agregados y nunca incluyen
-                datos que permitan identificar a una persona.
-              </dd>
-            </div>
-            <div>
-              <dt className="font-bold inline">Sus derechos:</dt>{" "}
-              <dd className="inline">
-                puede acceder a sus datos, corregirlos, obtener una copia y pedir su
-                eliminación escribiendo a la Carrera o desde su cuenta del portal. Puede
-                retirar el consentimiento en cualquier momento, sin efectos retroactivos.
-              </dd>
-            </div>
-          </dl>
-          <p className="mt-3 text-xs text-[var(--muted)]">
-            Versión del aviso: {VERSION_AVISO}. Al enviar este formulario se registra su
-            aceptación junto con la fecha, la hora y la dirección IP desde la que se envía.
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="aviso-titulo" className="font-black text-sm sm:text-base">
+              Aviso de privacidad y consentimiento
+            </h2>
+            <InfoTooltip
+              align="right"
+              side="bottom"
+              title={`Detalles del tratamiento (v${VERSION_AVISO})`}
+              content="Responsable: Carrera de Estadística, UMSA. Datos recabados: identificación, contacto, año y modalidad de titulación o situación de egreso. Los reportes publicados son agregados anónimos. Al enviar se registra fecha, hora e IP del consentimiento."
+            />
+          </div>
+          <p className="text-xs text-[var(--muted)]">
+            La Carrera de Estadística (UMSA) utiliza sus datos con{" "}
+            <strong>consentimiento</strong> exclusivo para seguimiento institucional y
+            estadísticas agregadas (Ley N° 1405), tras verificar su correo y validación
+            administrativa. Puede ejercer sus derechos de <strong>acceso</strong>,{" "}
+            <strong>corregir</strong>, solicitar una <strong>copia</strong> o pedir la{" "}
+            <strong>supresión</strong> de sus datos desde su cuenta.
           </p>
         </section>
 
@@ -325,21 +271,6 @@ export default function PaginaRegistro() {
                 </select>
               </label>
             )}
-          </div>
-
-          <div className="grid sm:grid-cols-3 gap-4">
-            <label className="block">
-              <span className="text-xs font-bold uppercase tracking-wide">Semestre de ingreso</span>
-              <input placeholder="I/2018" className={inp} value={f.semestreIngreso} onChange={(e) => set("semestreIngreso", e.target.value)} />
-            </label>
-            <label className="block">
-              <span className="text-xs font-bold uppercase tracking-wide">Semestre de egreso</span>
-              <input placeholder="II/2023" className={inp} value={f.semestreEgreso} onChange={(e) => set("semestreEgreso", e.target.value)} />
-            </label>
-            <label className="block">
-              <span className="text-xs font-bold uppercase tracking-wide">Año de egreso</span>
-              <input inputMode="numeric" className={inp} value={f.anioEgreso} onChange={(e) => set("anioEgreso", e.target.value)} />
-            </label>
           </div>
 
           {esTitulado && (

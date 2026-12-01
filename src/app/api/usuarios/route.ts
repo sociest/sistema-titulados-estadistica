@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { usuarios, personas } from "@/db/schema";
-import { count, desc, eq, or, sql } from "drizzle-orm";
+import { desc, eq, or, sql } from "drizzle-orm";
 import { exigirAdmin, verificarCsrf, errorInterno, leerSesionVigente } from "@/lib/guards";
 import { hashPasswordAsync } from "@/lib/password";
 import { registrarAuditoria } from "@/lib/auditoria";
@@ -39,9 +39,7 @@ export async function GET(req: NextRequest) {
       .from(usuarios)
       .orderBy(desc(usuarios.creadoEn));
 
-    const [{ total }] = await db.select({ total: count() }).from(usuarios);
-
-    return NextResponse.json({ filas, total });
+    return NextResponse.json({ filas, total: filas.length });
   } catch (e) {
     return errorInterno(e, "api/usuarios GET");
   }

@@ -100,12 +100,18 @@ export async function GET(req: NextRequest) {
 }
 
 /**
- * El cierre de sesión no lleva datos. Si llega un cuerpo, el cliente está
- * desincronizado y conviene enterarse en vez de ignorarlo en silencio.
+ * El cierre de sesión no lleva datos (admite cuerpo vacío o `{}`).
+ * Si llega un cuerpo inesperado, responde 400 limpio.
  */
-async function exigirCierreSinCuerpo(req: NextRequest): Promise<void> {
+async function validarCierreSinCuerpo(req: NextRequest): Promise<NextResponse | null> {
   const limpio = (await req.text()).trim();
-  if (limpio !== "") throw new Error("CUERPO_NO_ESPERADO_EN_LOGOUT");
+  if (limpio !== "" && limpio !== "{}") {
+    return NextResponse.json(
+      { error: "El cierre de sesión no admite parámetros en el cuerpo." },
+      { status: 400 }
+    );
+  }
+  return null;
 }
 
 export async function POST(req: NextRequest) {
@@ -113,7 +119,8 @@ export async function POST(req: NextRequest) {
     const denegadoCsrf = await verificarCsrf(req);
     if (denegadoCsrf) return denegadoCsrf;
 
-    await exigirCierreSinCuerpo(req);
+    const cuerpoInvalido = await validarCierreSinCuerpo(req);
+    if (cuerpoInvalido) return cuerpoInvalido;
     const token = tokenDeRequest(req);
 
     // El logout se resuelve primero desde la cookie: si la sesión ya expiró, el token

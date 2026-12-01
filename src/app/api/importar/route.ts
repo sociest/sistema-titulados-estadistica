@@ -1,19 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { personas, credencialesPersona } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { exigirAdminOKardex, verificarCsrf, errorInterno, leerSesionVigente } from "@/lib/guards";
 import { registrarAuditoria } from "@/lib/auditoria";
 import { personaImportacionSchema, primerErrorZod } from "@/lib/validaciones";
 import { leerCsv } from "@/lib/csv";
 import { invalidarCacheDashboard } from "@/lib/cacheDashboard";
 import { hashPasswordAsync } from "@/lib/password";
+import { eliminarPersonasConArchivos } from "@/lib/personasBorrado";
 import {
   aMayusculasLimpias,
   camposFaltantesPersona,
   normalizarGenero,
   normalizarModalidad,
-  normalizarSemestre,
   normalizarTipo,
 } from "@/lib/normalizacion";
 
@@ -24,9 +24,6 @@ const MAPA: Record<string, string> = {
   nombres_apellidos: "nombresApellidos",
   cedula_identidad: "cedulaIdentidad",
   genero: "genero",
-  semestre_ingreso: "semestreIngreso",
-  semestre_egreso: "semestreEgreso",
-  anio_egreso: "anioEgreso",
   anio_titulacion: "anioTitulacion",
   modalidad_titulacion: "modalidadTitulacion",
   area_especializacion: "areaEspecializacion",
@@ -213,13 +210,9 @@ export async function POST(req: NextRequest) {
             normalizado[destino] = normalizarGenero(strVal);
           } else if (destino === "modalidadTitulacion") {
             normalizado[destino] = normalizarModalidad(strVal);
-          } else if (destino === "semestreIngreso" || destino === "semestreEgreso") {
-            const sem = normalizarSemestre(strVal);
-            if (sem) normalizado[destino] = sem;
           } else if (CAMPOS_UPPER.has(destino)) {
             normalizado[destino] = aMayusculasLimpias(strVal);
           } else if (
-            destino === "anioEgreso" ||
             destino === "anioTitulacion" ||
             destino === "tiempoEgresoTitulacionMeses" ||
             destino === "tiempoInsercionLaboralMeses"
@@ -248,17 +241,13 @@ export async function POST(req: NextRequest) {
         }
 
         const d = parseo.data;
-        const tiempoEgrTit =
-          d.anioEgreso && d.anioTitulacion && d.anioTitulacion >= d.anioEgreso
-            ? (d.anioTitulacion - d.anioEgreso) * 12
-            : (d.tiempoEgresoTitulacionMeses ?? null);
 
         candidatosValidos.push({
           idOpcion: `${nombreHoja}:${filaNum}`,
           hoja: nombreHoja,
           fila: filaNum,
           ci,
-          datos: { ...d, cedulaIdentidad: ci, tiempoEgresoTitulacionMeses: tiempoEgrTit },
+          datos: { ...d, cedulaIdentidad: ci, tiempoEgresoTitulacionMeses: d.tiempoEgresoTitulacionMeses ?? null },
         });
       }
     }
@@ -291,9 +280,6 @@ export async function POST(req: NextRequest) {
           tipo: string;
           nombresApellidos: string;
           genero: string;
-          semestreIngreso: string | null;
-          semestreEgreso: string | null;
-          anioEgreso: number | null;
           anioTitulacion: number | null;
           modalidadTitulacion: string | null;
           correoElectronico: string | null;
@@ -329,18 +315,12 @@ export async function POST(req: NextRequest) {
             tipo: String(item.datos.tipo ?? ""),
             nombresApellidos: String(item.datos.nombresApellidos ?? ""),
             genero: String(item.datos.genero ?? ""),
-            semestreIngreso: item.datos.semestreIngreso ?? null,
-            semestreEgreso: item.datos.semestreEgreso ?? null,
-            anioEgreso: item.datos.anioEgreso ?? null,
             anioTitulacion: item.datos.anioTitulacion ?? null,
             modalidadTitulacion: item.datos.modalidadTitulacion ?? null,
             correoElectronico: item.datos.correoElectronico ?? null,
             camposFaltantes: camposFaltantesPersona({
               tipo: String(item.datos.tipo ?? ""),
               genero: item.datos.genero ?? null,
-              semestreIngreso: item.datos.semestreIngreso ?? null,
-              semestreEgreso: item.datos.semestreEgreso ?? null,
-              anioEgreso: item.datos.anioEgreso ?? null,
               anioTitulacion: item.datos.anioTitulacion ?? null,
               modalidadTitulacion: item.datos.modalidadTitulacion ?? null,
             }),
@@ -360,21 +340,33 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // ── Verificar C.I. existentes en BD ──────────────────────────────────────
-    const existentes = await db.select({ ci: personas.cedulaIdentidad }).from(personas);
-    const yaEnBase = new Set(existentes.map((e) => e.ci));
+    // ── Verificar únicamente las C.I. presentes en el archivo (por lotes) ───
+    const cisSeleccionadas = seleccionados.map((s) => s.ci);
+    const yaEnBase = new Set<string>();
+    const inactivosEnBase = new Map<string, number>();
+
+    for (let i = 0; i < cisSeleccionadas.length; i += 1000) {
+      const loteCis = cisSeleccionadas.slice(i, i + 1000);
+      const filasExistentes = await db
+        .select({ id: personas.id, ci: personas.cedulaIdentidad, activo: personas.activo })
+        .from(personas)
+        .where(inArray(personas.cedulaIdentidad, loteCis));
+      for (const e of filasExistentes) {
+        if (e.activo) yaEnBase.add(e.ci);
+        else inactivosEnBase.set(e.ci, e.id);
+      }
+    }
 
     const insertables: (typeof personas.$inferInsert)[] = [];
     const actualizables: Array<{ ci: string; datos: typeof personas.$inferInsert }> = [];
+    const idsInactivosALimpiar: number[] = [];
+    const cisInactivosALimpiar: string[] = [];
     let registrosIncompletos = 0;
 
     for (const sel of seleccionados) {
       const faltantes = camposFaltantesPersona({
         tipo: String(sel.datos.tipo ?? ""),
         genero: sel.datos.genero ?? null,
-        semestreIngreso: sel.datos.semestreIngreso ?? null,
-        semestreEgreso: sel.datos.semestreEgreso ?? null,
-        anioEgreso: sel.datos.anioEgreso ?? null,
         anioTitulacion: sel.datos.anioTitulacion ?? null,
         modalidadTitulacion: sel.datos.modalidadTitulacion ?? null,
       });
@@ -392,9 +384,18 @@ export async function POST(req: NextRequest) {
           });
         }
       } else {
+        const idInactivo = inactivosEnBase.get(sel.ci);
+        if (idInactivo !== undefined) {
+          idsInactivosALimpiar.push(idInactivo);
+          cisInactivosALimpiar.push(sel.ci);
+        }
         insertables.push(sel.datos);
         if (faltantes.length > 0) registrosIncompletos++;
       }
+    }
+
+    if (idsInactivosALimpiar.length > 0) {
+      await eliminarPersonasConArchivos(idsInactivosALimpiar, cisInactivosALimpiar);
     }
 
     // ── Insertar por lotes y generar credencial inicial (password = CI) ──────
@@ -463,10 +464,22 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // ── Asegurar credencial inicial (password = CI) sin pisar claves ya cambiadas ─
-    const LOTE_HASH = 25;
-    for (let i = 0; i < paraCredencial.length; i += LOTE_HASH) {
-      const sublote = paraCredencial.slice(i, i + LOTE_HASH);
+    // ── Asegurar credencial inicial (password = CI) solo para quienes no tienen ─
+    const idsCredExistentes = new Set<number>();
+    const idsParaCred = paraCredencial.map((p) => p.id);
+    for (let i = 0; i < idsParaCred.length; i += 1000) {
+      const loteIds = idsParaCred.slice(i, i + 1000);
+      const rowsCred = await db
+        .select({ idPersona: credencialesPersona.idPersona })
+        .from(credencialesPersona)
+        .where(inArray(credencialesPersona.idPersona, loteIds));
+      for (const r of rowsCred) idsCredExistentes.add(r.idPersona);
+    }
+
+    const faltantesCred = paraCredencial.filter((p) => !idsCredExistentes.has(p.id));
+    const LOTE_HASH = 4;
+    for (let i = 0; i < faltantesCred.length; i += LOTE_HASH) {
+      const sublote = faltantesCred.slice(i, i + LOTE_HASH);
       const filasCred = await Promise.all(
         sublote.map(async (p) => ({
           idPersona: p.id,

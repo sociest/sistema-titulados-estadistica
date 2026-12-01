@@ -128,7 +128,6 @@ export default function KardexNav({ activa, ocultarExportar = false }: KardexNav
               type="button"
               onClick={() => handleExport("excel")}
               className="inline-flex items-center gap-2 px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold shadow-sm transition-all"
-              title="Generar Excel en memoria RAM"
             >
               <FileSpreadsheet className="w-4 h-4" />
               Excel
@@ -137,7 +136,6 @@ export default function KardexNav({ activa, ocultarExportar = false }: KardexNav
               type="button"
               onClick={() => handleExport("csv")}
               className="inline-flex items-center gap-2 px-3.5 py-2 bg-slate-700 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-sm transition-all"
-              title="Generar CSV en memoria RAM"
             >
               <Download className="w-4 h-4" />
               CSV

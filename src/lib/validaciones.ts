@@ -3,7 +3,6 @@ import {
   aMayusculasLimpias,
   normalizarGenero,
   normalizarModalidad,
-  normalizarSemestre,
   normalizarTipo,
 } from "./normalizacion";
 
@@ -90,18 +89,6 @@ const anio = z.preprocess(
   z.coerce.number().int().min(1970, "Año demasiado antiguo").max(2100, "Año inválido").nullable()
 );
 
-const semestre = z.preprocess(
-  (v) => normalizarSemestre(v),
-  z
-    .string()
-    .max(30)
-    .regex(
-      /^(I{1,2}\/\d{4}|1ER\s+SEMESTRE\s+\d{4}|2DO\s+SEMESTRE\s+\d{4}|(19|20)\d{2})$/i,
-      "Formato esperado: I/AAAA, II/AAAA, AAAA, '1er semestre AAAA' o '2do semestre AAAA'"
-    )
-    .nullable()
-);
-
 const correoOpcional = z.preprocess(
   (v) => {
     if (v === null || v === undefined) return null;
@@ -142,9 +129,6 @@ const personaAdminBase = z.object({
       (v) => (v === null || v === undefined ? "" : normalizarGenero(v)),
       generoObligatorioEnum
     ),
-    semestreIngreso: semestre.optional(),
-    semestreEgreso: semestre.optional(),
-    anioEgreso: anio.optional(),
     anioTitulacion: anio.optional(),
     modalidadTitulacion: z.preprocess(
       (v) => {
@@ -283,6 +267,7 @@ export const personaAutogestionSchema = z
     sectorTrabajoOtro: textoOpcional(200),
     ocupacionCargo: textoOpcional(200),
     trabajaEnEstadistica: booleano,
+    tiempoEgresoTitulacionMeses: enteroOpcional(600).optional(),
     tiempoInsercionLaboralMeses: enteroOpcional(600).optional(),
     observaciones: textoOpcional(2000),
     // Solo egresados
@@ -395,9 +380,6 @@ export const personaRegistroPublicoSchema = z
       .nullable()
       .optional(),
 
-    semestreIngreso: semestre.optional(),
-    semestreEgreso: semestre.optional(),
-    anioEgreso: anio.optional(),
     anioTitulacion: anio.optional(),
     modalidadTitulacion: z.preprocess(
       (v) => {

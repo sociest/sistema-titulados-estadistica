@@ -124,18 +124,32 @@ async function webCrypto(): Promise<Crypto> {
   return cryptoResuelto;
 }
 
+let cacheClaveSecreto: { secreto: string; promesa: Promise<CryptoKey> } | null = null;
+
 async function claveSecreto(): Promise<CryptoKey> {
   const secreto = process.env.SESSION_SECRET;
   if (!secreto || secreto.length < 16) {
     throw new Error("SESSION_SECRET es obligatorio y debe tener al menos 16 caracteres");
   }
-  return (await webCrypto()).subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secreto),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
-  );
+  if (cacheClaveSecreto && cacheClaveSecreto.secreto === secreto) {
+    return cacheClaveSecreto.promesa;
+  }
+  const promesa = webCrypto()
+    .then((wc) =>
+      wc.subtle.importKey(
+        "raw",
+        new TextEncoder().encode(secreto),
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["sign"]
+      )
+    )
+    .catch((err) => {
+      if (cacheClaveSecreto?.secreto === secreto) cacheClaveSecreto = null;
+      throw err;
+    });
+  cacheClaveSecreto = { secreto, promesa };
+  return promesa;
 }
 
 async function firmar(cuerpo: string): Promise<string> {

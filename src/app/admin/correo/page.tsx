@@ -12,6 +12,7 @@ import {
   Server,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import InfoTooltip from "@/components/InfoTooltip";
 
 /**
  * Diagnóstico del correo SMTP (solo administrador).
@@ -41,10 +42,17 @@ export default function AdminCorreoPage() {
 
   useEffect(() => {
     if (user?.rol !== "admin") return;
-    fetch("/api/correo/probar")
+    const controller = new AbortController();
+    fetch("/api/correo/probar", { signal: controller.signal })
       .then((res) => res.json())
-      .then((j) => setEstado(j))
-      .catch(() => setMsg({ tipo: "error", texto: "No se pudo leer el estado del SMTP." }));
+      .then((j) => {
+        if (!controller.signal.aborted) setEstado(j);
+      })
+      .catch((err) => {
+        if ((err as { name?: string })?.name === "AbortError") return;
+        setMsg({ tipo: "error", texto: "No se pudo leer el estado del SMTP." });
+      });
+    return () => controller.abort();
   }, [user]);
 
   const enviar = async (event: React.FormEvent) => {
@@ -91,9 +99,16 @@ export default function AdminCorreoPage() {
         <div className="flex items-center gap-3">
           <Mail className="h-7 w-7 text-blue-900 dark:text-blue-400" />
           <div>
-            <h1 className="text-2xl font-black text-slate-900 dark:text-white">Correo del sistema</h1>
+            <h1 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
+              Correo del sistema
+              <InfoTooltip
+                side="bottom"
+                title="Configuración SMTP"
+                content="Variables requeridas en el entorno del servidor: SMTP_HOST, SMTP_USER, SMTP_PASS y CORREO_REMITENTE. Al reiniciar el contenedor el cliente intenta STARTTLS/TLS automático."
+              />
+            </h1>
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Verifique el envío de enlaces de recuperación y verificación.
+              Diagnóstico del servicio de envío de verificaciones y recuperación.
             </p>
           </div>
         </div>
@@ -130,7 +145,13 @@ export default function AdminCorreoPage() {
               <dd className="break-all font-semibold text-slate-800 dark:text-slate-200">{estado.remitente ?? "—"}</dd>
             </div>
             <div>
-              <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Puertos de respaldo</dt>
+              <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                Puertos de respaldo
+                <InfoTooltip
+                  icon="help"
+                  content="Si el puerto principal falla por bloqueo de red, el servidor reintenta automáticamente en orden: 587 (STARTTLS), 2525 y 465 (TLS implícito)."
+                />
+              </dt>
               <dd className="font-semibold text-slate-800 dark:text-slate-200">
                 {estado.respaldoActivo ? "Activos (587 → 2525 → 465)" : "Desactivados"}
               </dd>
@@ -140,10 +161,13 @@ export default function AdminCorreoPage() {
           <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">Leyendo configuración…</p>
         )}
         {estado && !estado.configurado && (
-          <p className="mt-4 flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950 dark:text-red-300">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            Faltan variables SMTP en el servidor. Complete <code>SMTP_HOST</code>, <code>SMTP_USER</code>,{" "}
-            <code>SMTP_PASS</code> y <code>CORREO_REMITENTE</code> en el <code>.env</code> y reinicie el contenedor.
+          <p className="mt-4 flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950 dark:text-red-300">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>Servicio SMTP incompleto en la configuración del servidor.</span>
+            <InfoTooltip
+              title="Variables necesarias (.env)"
+              content="Defina SMTP_HOST, SMTP_USER, SMTP_PASS y CORREO_REMITENTE en el entorno y reinicie el servicio."
+            />
           </p>
         )}
       </section>

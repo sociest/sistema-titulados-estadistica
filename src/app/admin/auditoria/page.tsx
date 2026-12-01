@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft, ScrollText, Loader2, ChevronDown, ChevronRight, Filter, X, AlertTriangle,
+  ArrowLeft, ScrollText, ChevronDown, ChevronRight, Filter, X, AlertTriangle,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import InfoTooltip from "@/components/InfoTooltip";
 
 /**
  * Registro de actividad (PDF 4.2: "quién hizo qué cambios y cuándo").
@@ -82,7 +83,12 @@ export default function AdminAuditoriaPage() {
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
 
+  const abortRef = useRef<AbortController | null>(null);
+
   const cargar = useCallback(async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setCargando(true); setError("");
     try {
       const p = new URLSearchParams();
@@ -93,18 +99,24 @@ export default function AdminAuditoriaPage() {
       p.set("page", String(pagina));
       p.set("perPage", "50");
 
-      const res = await fetch(`/api/auditoria?${p.toString()}`);
+      const res = await fetch(`/api/auditoria?${p.toString()}`, { signal: controller.signal });
       if (!res.ok) throw new Error((await res.json()).error ?? "Error");
       const j = await res.json();
-      setFilas(j.filas); setTotal(j.total); setPaginas(j.paginas); setEntidades(j.entidades);
-    } catch (e: any) {
-      setError(e.message);
+      if (!controller.signal.aborted) {
+        setFilas(j.filas); setTotal(j.total); setPaginas(j.paginas); setEntidades(j.entidades);
+      }
+    } catch (e: unknown) {
+      if ((e as { name?: string })?.name === "AbortError") return;
+      setError(e instanceof Error ? e.message : "Error al cargar auditoría");
     } finally {
-      setCargando(false);
+      if (!controller.signal.aborted) setCargando(false);
     }
   }, [accion, entidad, desde, hasta, pagina]);
 
-  useEffect(() => { if (user?.rol === "admin") cargar(); }, [user, cargar]);
+  useEffect(() => {
+    if (user?.rol === "admin") void cargar();
+    return () => abortRef.current?.abort();
+  }, [user, cargar]);
 
   if (authLoading) return <div className="p-8 text-sm text-slate-500 dark:text-slate-400">Verificando sesión…</div>;
   if (!user || user.rol !== "admin") return null;
@@ -119,6 +131,11 @@ export default function AdminAuditoriaPage() {
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
             <ScrollText className="w-6 h-6 text-blue-800 dark:text-blue-400" />
             Registro de actividad
+            <InfoTooltip
+              side="bottom"
+              title="Bitácora inmutable (SHA-256)"
+              content="Cada evento se encadena criptográficamente con el registro anterior e impide modificaciones o borrados en la base de datos."
+            />
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Quién hizo qué cambios y cuándo · {total} operaciones registradas

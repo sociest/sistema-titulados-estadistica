@@ -11,7 +11,7 @@ export default function KpiNavigation() {
   const ir = (href: string) => {
     if (navegando) return;
     setNavegando(href);
-    setTimeout(() => router.push(href), 1000);
+    setTimeout(() => router.push(href), 150);
   };
 
   return (

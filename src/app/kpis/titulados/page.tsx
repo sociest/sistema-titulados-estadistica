@@ -14,8 +14,8 @@ export default function KpisTituladosPage() {
             <span className="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center"><GraduationCap className="w-7 h-7" /></span>
             Indicadores de <span className="text-amber-300">Titulados</span>
           </h1>
-          <p className="mt-3 text-blue-100 max-w-2xl text-sm sm:text-base">
-            Empleabilidad directa, tiempo de egreso a titulación, inserción laboral y distribución por sector, geografía y modalidad.
+          <p className="mt-2.5 text-blue-100 max-w-2xl text-sm">
+            Indicadores agregados de empleabilidad, tiempos académicos e inserción laboral.
           </p>
         </div>
       </section>

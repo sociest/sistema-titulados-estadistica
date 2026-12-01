@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { unlink } from "node:fs/promises";
+import path from "node:path";
 import { db } from "@/db";
 import { noticiasCursos, type NuevaNoticiaCurso } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
@@ -6,6 +8,18 @@ import { exigirAdmin, errorInterno, verificarCsrf, leerSesionVigente } from "@/l
 import { registrarCambio } from "@/lib/auditoriaTablas";
 import { calcularCambios } from "@/lib/diff";
 import { noticiaActualizacionSchema, primerErrorZod } from "@/lib/validaciones";
+
+const PREFIJO_IMAGEN_LOCAL = "/api/noticias/imagen/";
+const RUTA_STORAGE_NOTICIAS = path.join(process.cwd(), "storage", "noticias");
+
+async function eliminarImagenLocalSiAplica(url: string | null | undefined): Promise<void> {
+  if (!url || !url.startsWith(PREFIJO_IMAGEN_LOCAL)) return;
+  const archivo = path.basename(url.slice(PREFIJO_IMAGEN_LOCAL.length));
+  if (!archivo) return;
+  await unlink(path.join(RUTA_STORAGE_NOTICIAS, archivo)).catch((err: NodeJS.ErrnoException) => {
+    if (err?.code !== "ENOENT") throw err;
+  });
+}
 
 export const dynamic = "force-dynamic";
 
@@ -92,6 +106,14 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       .where(eq(noticiasCursos.id, id))
       .returning();
 
+    if (
+      antes[0]?.imagenUrl &&
+      patch.imagenUrl !== undefined &&
+      antes[0].imagenUrl !== actualizada?.imagenUrl
+    ) {
+      await eliminarImagenLocalSiAplica(antes[0].imagenUrl);
+    }
+
     const sesion = await leerSesionVigente(req);
     await registrarCambio({
       tabla: "audit_noticias",
@@ -128,6 +150,7 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
     if (!antes.length) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
 
     await db.delete(noticiasCursos).where(eq(noticiasCursos.id, id));
+    await eliminarImagenLocalSiAplica(antes[0]?.imagenUrl);
 
     const sesionBaja = await leerSesionVigente(req);
     await registrarCambio({

@@ -117,10 +117,7 @@ export async function POST(req: NextRequest) {
     }
 
     // ── Crear el registro en estado PENDIENTE ───────────────────────────────────
-    const tiempoEgresoTitulacionMeses =
-      datos.anioEgreso && datos.anioTitulacion
-        ? (datos.anioTitulacion - datos.anioEgreso) * 12
-        : null;
+    const tiempoEgresoTitulacionMeses = null;
 
     // La fecha del consentimiento se toma AHORA, en el servidor, y no del cuerpo de la
     // petición: un cliente podría mandar cualquier fecha y falsear la constancia que la

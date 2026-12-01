@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import LoadingOverlay from "@/components/LoadingOverlay";
+import InfoTooltip from "@/components/InfoTooltip";
 import {
   ArrowLeft,
   Newspaper,
@@ -363,7 +364,13 @@ export default function AdminNoticiasPage() {
 
             {/* Imagen: arrastrar y soltar, botón Subir o URL */}
             <div className={`${lbl} sm:col-span-2`}>
-              <span className="inline-flex items-center gap-1.5"><ImageIcon className="w-4 h-4" /> Imagen (opcional)</span>
+              <span className="inline-flex items-center gap-1.5">
+                <ImageIcon className="w-4 h-4" /> Imagen (opcional)
+                <InfoTooltip
+                  icon="help"
+                  content={`Arrastre un archivo JPG, PNG o WEBP (máx. ${MAX_MB} MB), use Subir o pegue un enlace https:// seguro.`}
+                />
+              </span>
               <div
                 onDragOver={(e) => { e.preventDefault(); setArrastrando(true); }}
                 onDragLeave={() => setArrastrando(false)}
@@ -376,9 +383,8 @@ export default function AdminNoticiasPage() {
                   <div className="w-24 h-24 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0"><ImageIcon className="w-8 h-8 text-slate-400" /></div>
                 )}
                 <div className="flex-1 w-full space-y-2">
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Arrastre una imagen aquí (JPG, PNG o WEBP, máx. {MAX_MB} MB) o use el botón.</p>
                   <div className="flex flex-col sm:flex-row gap-2">
-                    <input value={imagenUrl} onChange={(e) => setImagenUrl(e.target.value)} placeholder="https://... o use Subir" className={`${input} mt-0`} />
+                    <input value={imagenUrl} onChange={(e) => setImagenUrl(e.target.value)} placeholder="URL https:// o archivo subido" className={`${input} mt-0`} />
                     <button type="button" onClick={() => inputArchivo.current?.click()} disabled={subiendo} className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm disabled:opacity-50 shrink-0">
                       {subiendo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />} Subir
                     </button>
@@ -389,7 +395,16 @@ export default function AdminNoticiasPage() {
             </div>
           </div>
 
-          <label className={lbl}>Descripción completa *<textarea value={cuerpo} onChange={(e) => setCuerpo(e.target.value)} rows={6} placeholder="Requisitos, fechas, contacto, procedimiento... Use una línea en blanco entre párrafos." className={input} /></label>
+          <label className={lbl}>
+            <span className="inline-flex items-center gap-1.5">
+              Descripción completa *
+              <InfoTooltip
+                icon="help"
+                content="Separe párrafos con una línea en blanco; el primer párrafo se usará como resumen en las tarjetas públicas."
+              />
+            </span>
+            <textarea value={cuerpo} onChange={(e) => setCuerpo(e.target.value)} rows={6} placeholder="Contenido de la noticia o convocatoria..." className={input} />
+          </label>
           {msg && <div className="text-xs bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900 rounded-lg px-3 py-2 flex items-center gap-2"><CheckCircle2 className="w-4 h-4" /> {msg}</div>}
           {err && <div className="text-xs bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900 rounded-lg px-3 py-2">{err}</div>}
           <button disabled={guardando} className="w-full bg-blue-900 hover:bg-blue-800 text-white rounded-xl py-2.5 font-bold disabled:opacity-50 inline-flex items-center justify-center gap-2">

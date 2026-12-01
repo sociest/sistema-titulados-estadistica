@@ -17,8 +17,8 @@ const pool =
   globalForDb.conn ??
   new Pool({
     connectionString: process.env.DATABASE_URL,
-    max: 12,
-    idleTimeoutMillis: 30000,
+    max: 16,
+    idleTimeoutMillis: 20000,
     connectionTimeoutMillis: 5000,
     statement_timeout: 20000,
     query_timeout: 20000,

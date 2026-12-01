@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Mail, AlertCircle, Loader2, Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import InfoTooltip from "@/components/InfoTooltip";
 
 export default function CambiarCorreoPage() {
   const [ci, setCi] = useState("");
@@ -107,7 +108,7 @@ export default function CambiarCorreoPage() {
       await refrescar();
       setTimeout(() => {
         router.replace("/login");
-      }, 1400);
+      }, 600);
     } catch (e: unknown) {
       setErr(e instanceof Error ? e.message : "No se pudo cambiar el correo");
     } finally {
@@ -136,7 +137,7 @@ export default function CambiarCorreoPage() {
       const rolDestino = tipo || user?.rol || "";
       setTimeout(() => {
         router.replace(destinoPara(rolDestino));
-      }, 900);
+      }, 200);
     } catch (e: unknown) {
       setSaltando(false);
       setErr(e instanceof Error ? e.message : "No se pudo registrar el salto");
@@ -153,34 +154,22 @@ export default function CambiarCorreoPage() {
           </h1>
         </div>
 
-        <div className="mb-6 p-4 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 rounded-lg">
-          <div className="flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
-            <div>
-              <p className="text-sm font-semibold text-amber-800 dark:text-amber-200">
-                Cambio obligatorio a correo electrónico
-              </p>
-              <p className="text-xs text-amber-700 dark:text-amber-300 mt-1">
-                {cambiosRestantes > 0 ? (
-                  <>
-                    Para mayor seguridad, su acceso cambiará de CI a correo electrónico. Puede
-                    omitir este paso{" "}
-                    <span className="font-bold">{cambiosRestantes}</span>{" "}
-                    {cambiosRestantes === 1 ? "vez más" : "veces más"}.
-                  </>
-                ) : (
-                  <>
-                    Ha agotado las omisiones permitidas. Debe configurar su correo electrónico y
-                    nueva contraseña para continuar.
-                  </>
-                )}
-              </p>
-              <p className="text-xs text-amber-700 dark:text-amber-300 mt-1">
-                Contador: <span className="font-bold">{cambiosUsados}/5</span>{" "}
-                omisiones usadas.
-              </p>
-            </div>
+        <div className="mb-5 p-3.5 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 rounded-xl flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+            <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+              {cambiosRestantes > 0
+                ? `Configure su correo personal (${cambiosUsados}/5 omisiones usadas).`
+                : "Debe configurar su correo electrónico y nueva contraseña para continuar."}
+            </p>
           </div>
+          <InfoTooltip
+            align="right"
+            side="bottom"
+            icon="help"
+            title="Política de acceso"
+            content="Por seguridad, el acceso por C.I. es temporal. Puede omitir este paso hasta 5 veces; en adelante requerirá su correo electrónico."
+          />
         </div>
 
         {err && (

@@ -1,17 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { personas, type Persona } from "@/db/schema";
-import { eq, and, gt, sql } from "drizzle-orm";
+import { eq, and, gt, sql, type SQL } from "drizzle-orm";
 import * as XLSX from "xlsx";
 import { exigirAdminOKardex, errorInterno, leerSesionVigente } from "@/lib/guards";
 import { aFiltroEnum } from "@/lib/filtros";
 import { registrarAuditoria } from "@/lib/auditoria";
-import { sanearCeldaExportacion, sanearReporte } from "@/lib/privacidad";
+import { sanearCeldaExportacion } from "@/lib/privacidad";
 import { verificarDescarga } from "@/lib/descargas";
 
 export const dynamic = "force-dynamic";
-
-const MAX_EXCEL_ROWS = 25_000;
+export const runtime = "nodejs";
 
 const COLUMNAS_REPORTE = [
   "N°",
@@ -19,8 +18,6 @@ const COLUMNAS_REPORTE = [
   "Cédula de Identidad (K)",
   "Nombres y Apellidos (K)",
   "Género (K)",
-  "Semestre Ingreso (K)",
-  "Semestre Egreso (K)",
   "Año Titulación (K)",
   "Modalidad Titulación (K)",
   "Área de Especialización (K)",
@@ -43,36 +40,62 @@ const COLUMNAS_REPORTE = [
   "Fecha de Generación",
 ] as const;
 
-function mapearFilaReporte(r: Persona, idx: number, fechaGeneracion: string) {
-  return {
-    "N°": idx + 1,
-    Tipo: r.tipo,
-    "Cédula de Identidad (K)": r.cedulaIdentidad,
-    "Nombres y Apellidos (K)": r.nombresApellidos,
-    "Género (K)": r.genero,
-    "Semestre Ingreso (K)": r.semestreIngreso || "—",
-    "Semestre Egreso (K)": r.semestreEgreso || "—",
-    "Año Titulación (K)": r.anioTitulacion || "—",
-    "Modalidad Titulación (K)": r.modalidadTitulacion || "—",
-    "Área de Especialización (K)": r.areaEspecializacion || "—",
-    "Planea Titularse (Egresados)": r.planeaTitularse || "—",
-    "Inició Proceso Titulación": r.inicioProcesoTitulacion || "—",
-    "Motivo No Titulación": r.motivoNoTitulacion || "—",
-    "Estado Laboral": r.estadoLaboral || "—",
-    "Sector de Trabajo": r.sectorTrabajo || "—",
-    "Sector Otro (especificado)": r.sectorTrabajo === "OTRO" ? r.sectorTrabajoOtro || "—" : "—",
-    "Ocupación / Cargo": r.ocupacionCargo || "—",
-    "Trabaja en Estadística": r.trabajaEnEstadistica ? "SÍ" : "NO",
-    "Ubicación Geográfica": r.ciudadRegionTrabajo || "—",
-    "T. Egreso-Titulación (meses)": r.tiempoEgresoTitulacionMeses ?? "—",
-    "T. Inserción Laboral (meses)": r.tiempoInsercionLaboralMeses ?? "—",
-    "Correo Electrónico": r.correoElectronico || "—",
-    Teléfono: r.telefono || "—",
-    "Redes Sociales": r.redesSociales || "—",
-    Observaciones: r.observaciones || "—",
-    Carrera: "Estadística",
-    "Fecha de Generación": fechaGeneracion,
-  };
+const ANCHOS_COLUMNAS = [
+  { wch: 8 },  // N°
+  { wch: 12 }, // Tipo
+  { wch: 16 }, // CI
+  { wch: 30 }, // Nombres
+  { wch: 14 }, // Genero
+  { wch: 14 }, // Año Titulacion
+  { wch: 22 }, // Modalidad
+  { wch: 25 }, // Especializacion
+  { wch: 15 }, // Planea titularse
+  { wch: 15 }, // Inicio proceso
+  { wch: 20 }, // Motivo no titulacion
+  { wch: 16 }, // Estado laboral
+  { wch: 16 }, // Sector
+  { wch: 30 }, // Sector Otro (especificado)
+  { wch: 25 }, // Ocupacion
+  { wch: 14 }, // Trabaja estadistica
+  { wch: 22 }, // Ubicacion
+  { wch: 16 }, // T Egreso-Titulacion
+  { wch: 16 }, // T Insercion
+  { wch: 25 }, // Correo
+  { wch: 16 }, // Telefono
+  { wch: 20 }, // Redes
+  { wch: 30 }, // Observaciones
+  { wch: 14 }, // Carrera
+  { wch: 20 }, // Fecha Generacion
+];
+
+function filaReporteArreglo(r: Persona, idx: number, fechaGeneracion: string): string[] {
+  return [
+    String(idx + 1),
+    sanearCeldaExportacion(r.tipo),
+    sanearCeldaExportacion(r.cedulaIdentidad),
+    sanearCeldaExportacion(r.nombresApellidos),
+    sanearCeldaExportacion(r.genero),
+    sanearCeldaExportacion(r.anioTitulacion || "—"),
+    sanearCeldaExportacion(r.modalidadTitulacion || "—"),
+    sanearCeldaExportacion(r.areaEspecializacion || "—"),
+    sanearCeldaExportacion(r.planeaTitularse || "—"),
+    sanearCeldaExportacion(r.inicioProcesoTitulacion || "—"),
+    sanearCeldaExportacion(r.motivoNoTitulacion || "—"),
+    sanearCeldaExportacion(r.estadoLaboral || "—"),
+    sanearCeldaExportacion(r.sectorTrabajo || "—"),
+    sanearCeldaExportacion(r.sectorTrabajo === "OTRO" ? r.sectorTrabajoOtro || "—" : "—"),
+    sanearCeldaExportacion(r.ocupacionCargo || "—"),
+    sanearCeldaExportacion(r.trabajaEnEstadistica ? "SÍ" : "NO"),
+    sanearCeldaExportacion(r.ciudadRegionTrabajo || "—"),
+    sanearCeldaExportacion(r.tiempoEgresoTitulacionMeses ?? "—"),
+    sanearCeldaExportacion(r.tiempoInsercionLaboralMeses ?? "—"),
+    sanearCeldaExportacion(r.correoElectronico || "—"),
+    sanearCeldaExportacion(r.telefono || "—"),
+    sanearCeldaExportacion(r.redesSociales || "—"),
+    sanearCeldaExportacion(r.observaciones || "—"),
+    sanearCeldaExportacion("Estadística"),
+    sanearCeldaExportacion(fechaGeneracion),
+  ];
 }
 
 function escaparCeldaCsv(valor: unknown): string {
@@ -143,20 +166,11 @@ export async function GET(request: NextRequest) {
     const formato = searchParams.get("formato") || "excel"; // excel, csv
     const sector = searchParams.get("sector");
     const modalidad = searchParams.get("modalidad");
+    const incluirBajas = searchParams.get("incluirBajas") === "true";
 
-    // Construcción de condiciones Drizzle
-    const conditions = [];
-
-    // Baja lógica (decisión D3): lo dado de baja queda fuera de los reportes. Para
-    // incluirlo hay que pedirlo expresamente con ?incluirBajas=true.
-    if (searchParams.get("incluirBajas") !== "true") {
-      conditions.push(eq(personas.activo, true), eq(personas.estadoRegistro, "VALIDADO"));
-    }
-
-    if (tipo === "TITULADOS") {
-      conditions.push(eq(personas.tipo, "TITULADO"));
-    } else if (tipo === "EGRESADOS") {
-      conditions.push(eq(personas.tipo, "EGRESADO"));
+    const condsComunes: SQL[] = [];
+    if (!incluirBajas) {
+      condsComunes.push(eq(personas.activo, true), eq(personas.estadoRegistro, "VALIDADO"));
     }
 
     const anioMinRaw = searchParams.get("anioMin");
@@ -166,38 +180,47 @@ export async function GET(request: NextRequest) {
 
     if (sector && sector !== "TODOS") {
       const sectorValido = aFiltroEnum(personas.sectorTrabajo, sector);
-    if (sectorValido) conditions.push(eq(personas.sectorTrabajo, sectorValido));
+      if (sectorValido) condsComunes.push(eq(personas.sectorTrabajo, sectorValido));
     }
 
+    const condsTitulados: SQL[] = [...condsComunes, eq(personas.tipo, "TITULADO")];
     if (modalidad && modalidad !== "TODAS") {
       const modalidadValida = aFiltroEnum(personas.modalidadTitulacion, modalidad, "TODAS");
-    if (modalidadValida) conditions.push(eq(personas.modalidadTitulacion, modalidadValida));
+      if (modalidadValida) condsTitulados.push(eq(personas.modalidadTitulacion, modalidadValida));
     }
-
     if (anioMin !== null && Number.isFinite(anioMin)) {
-      conditions.push(
-        sql`COALESCE(${personas.anioTitulacion}, ${personas.anioEgreso}) >= ${anioMin}`
-      );
+      condsTitulados.push(sql`${personas.anioTitulacion} >= ${anioMin}`);
     }
-
     if (anioMax !== null && Number.isFinite(anioMax)) {
-      conditions.push(
-        sql`COALESCE(${personas.anioTitulacion}, ${personas.anioEgreso}) <= ${anioMax}`
-      );
+      condsTitulados.push(sql`${personas.anioTitulacion} <= ${anioMax}`);
     }
 
-    // Consulta de registros POR LOTES.
-    //
-    // Antes era un `select()` sin límite: con la base completa, el proceso se traía
-    // todas las filas de golpe y la memoria crecía sin cota. Ahora se lee en páginas de
-    // LOTE, así que el pico de memoria por consulta es constante, y el total se conoce
-    // por adelantado para poder avisar en la cabecera si el archivo quedó recortado.
-    const LOTE = 500;
-    const whereBase = conditions.length > 0 ? and(...conditions) : undefined;
-    const [{ total: totalRegistros }] = (await db
-      .select({ total: sql<number>`count(*)::int` })
-      .from(personas)
-      .where(whereBase)) as [{ total: number }];
+    const condsEgresados: SQL[] = [...condsComunes, eq(personas.tipo, "EGRESADO")];
+    const whereTitulados = and(...condsTitulados)!;
+    const whereEgresados = and(...condsEgresados)!;
+
+    // Lectura keyset por lotes (.limit(LOTE)) sin tope de filas. Orden determinístico:
+    // Titulados primero, luego Egresados.
+    const LOTE = 2000;
+
+    const [totalTitulados, totalEgresados] = await Promise.all([
+      tipo === "EGRESADOS"
+        ? Promise.resolve(0)
+        : db
+            .select({ total: sql<number>`count(*)::int` })
+            .from(personas)
+            .where(whereTitulados)
+            .then((rows) => rows[0]?.total ?? 0),
+      tipo === "TITULADOS"
+        ? Promise.resolve(0)
+        : db
+            .select({ total: sql<number>`count(*)::int` })
+            .from(personas)
+            .where(whereEgresados)
+            .then((rows) => rows[0]?.total ?? 0),
+    ]);
+
+    const totalRegistros = totalTitulados + totalEgresados;
 
     const fechaGeneracion = new Date().toLocaleDateString("es-BO", {
       year: "numeric",
@@ -208,7 +231,7 @@ export async function GET(request: NextRequest) {
     });
     const dateStr = new Date().toISOString().split("T")[0];
 
-    // Exportación a CSV por streaming keyset (memoria O(LOTE), seguro en 1 GB RAM)
+    // Exportación a CSV por streaming keyset en orden: Titulados -> Egresados
     if (formato.toLowerCase() === "csv") {
       await registrarAuditoria({
         accion: "exportar",
@@ -218,7 +241,15 @@ export async function GET(request: NextRequest) {
         req: request,
       });
 
+      const fases: SQL[] =
+        tipo === "TITULADOS"
+          ? [whereTitulados]
+          : tipo === "EGRESADOS"
+            ? [whereEgresados]
+            : [whereTitulados, whereEgresados];
+
       const encoder = new TextEncoder();
+      let faseIdx = 0;
       let ultimoId = 0;
       let contador = 0;
       let cabeceraEnviada = false;
@@ -232,28 +263,32 @@ export async function GET(request: NextRequest) {
               controller.enqueue(encoder.encode(head));
             }
 
-            const condLote = whereBase ? and(whereBase, gt(personas.id, ultimoId)) : gt(personas.id, ultimoId);
-            const lote = await db
-              .select()
-              .from(personas)
-              .where(condLote)
-              .orderBy(personas.id)
-              .limit(LOTE);
+            while (faseIdx < fases.length) {
+              const whereFase = fases[faseIdx]!;
+              const lote = await db
+                .select()
+                .from(personas)
+                .where(and(whereFase, gt(personas.id, ultimoId)))
+                .orderBy(personas.id)
+                .limit(LOTE);
 
-            if (lote.length === 0) {
-              controller.close();
+              if (lote.length === 0) {
+                faseIdx++;
+                ultimoId = 0;
+                continue;
+              }
+
+              const lineas: string[] = [];
+              for (const r of lote) {
+                const fila = filaReporteArreglo(r, contador++, fechaGeneracion);
+                lineas.push(fila.map((celda) => escaparCeldaCsv(celda)).join(","));
+                ultimoId = r.id;
+              }
+              controller.enqueue(encoder.encode(lineas.join("\n") + "\n"));
               return;
             }
 
-            const lineas: string[] = [];
-            for (const r of lote) {
-              const mapeada = mapearFilaReporte(r, contador++, fechaGeneracion);
-              lineas.push(
-                COLUMNAS_REPORTE.map((col) => escaparCeldaCsv(mapeada[col])).join(",")
-              );
-              ultimoId = r.id;
-            }
-            controller.enqueue(encoder.encode(lineas.join("\n") + "\n"));
+            controller.close();
           } catch (err) {
             controller.error(err);
           }
@@ -270,85 +305,72 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    if (totalRegistros > MAX_EXCEL_ROWS) {
-      return NextResponse.json(
-        {
-          error: `El reporte supera el límite de ${MAX_EXCEL_ROWS.toLocaleString("es-BO")} filas para formato Excel en servidor. Descárguelo en formato CSV o aplique filtros.`,
-        },
-        { status: 413 }
-      );
-    }
-
-    const dataReporte: Record<string, string>[] = [];
-    let ultimoId = 0;
-    let indice = 0;
-    while (true) {
-      const condLote = whereBase ? and(whereBase, gt(personas.id, ultimoId)) : gt(personas.id, ultimoId);
-      const lote = await db
-        .select()
-        .from(personas)
-        .where(condLote)
-        .orderBy(personas.id)
-        .limit(LOTE);
-      if (lote.length === 0) break;
-      const saneado = sanearReporte(lote.map((r) => mapearFilaReporte(r, indice++, fechaGeneracion)));
-      dataReporte.push(...saneado);
-      ultimoId = lote[lote.length - 1]!.id;
-      if (lote.length < LOTE) break;
-    }
-
-    // Exportación a Excel (.xlsx) en memoria
+    // Exportación a Excel (.xlsx) sin límite de filas, siempre con 2 hojas ordenadas:
+    // 1) "Titulados"  2) "Egresados"
     const workbook = XLSX.utils.book_new();
 
-    // Encabezado institucional UMSA / Estadística
-    const headerMetadata = [
-      ["UNIVERSIDAD MAYOR DE SAN ANDRÉS - FACULTAD DE CIENCIAS PURAS Y NATURALES"],
-      ["CARRERA DE ESTADÍSTICA - SISTEMA DE SEGUIMIENTO A TITULADOS Y EGRESADOS"],
-      [`REPORTE OFICIAL DE SEGUIMIENTO (${tipo})`],
-      [`Fecha de Generación: ${fechaGeneracion}`, `Total de Registros: ${dataReporte.length}`],
-      [], // Fila en blanco
-    ];
+    const construirHoja = async (
+      nombreHoja: "Titulados" | "Egresados",
+      habilitada: boolean,
+      whereHoja: SQL,
+      totalHoja: number
+    ): Promise<number> => {
+      const headerMetadata: (string | number)[][] = [
+        ["UNIVERSIDAD MAYOR DE SAN ANDRÉS - FACULTAD DE CIENCIAS PURAS Y NATURALES"],
+        ["CARRERA DE ESTADÍSTICA - SISTEMA DE SEGUIMIENTO A TITULADOS Y EGRESADOS"],
+        [`REPORTE OFICIAL · ${nombreHoja.toUpperCase()}`],
+        [`Fecha de Generación: ${fechaGeneracion}`, `Total de Registros: ${habilitada ? totalHoja : 0}`],
+        [],
+        [...COLUMNAS_REPORTE],
+      ];
 
-    const worksheet = XLSX.utils.aoa_to_sheet(headerMetadata);
-    XLSX.utils.sheet_add_json(worksheet, dataReporte, {
-      origin: "A6",
-      skipHeader: false,
-    });
+      const worksheet = XLSX.utils.aoa_to_sheet(headerMetadata);
+      worksheet["!cols"] = ANCHOS_COLUMNAS;
 
-    // Ajuste de anchos de columna
-    worksheet["!cols"] = [
-      { wch: 6 },  // N°
-      { wch: 12 }, // Tipo
-      { wch: 16 }, // CI
-      { wch: 30 }, // Nombres
-      { wch: 14 }, // Genero
-      { wch: 16 }, // Sem Ingreso
-      { wch: 18 }, // Sem Egreso
-      { wch: 14 }, // Año Titulacion
-      { wch: 22 }, // Modalidad
-      { wch: 25 }, // Especializacion
-      { wch: 15 }, // Planea titularse
-      { wch: 15 }, // Inicio proceso
-      { wch: 20 }, // Motivo no titulacion
-      { wch: 16 }, // Estado laboral
-      { wch: 16 }, // Sector
-      { wch: 30 }, // Sector Otro (especificado)
-      { wch: 25 }, // Ocupacion
-      { wch: 14 }, // Trabaja estadistica
-      { wch: 22 }, // Ubicacion
-      { wch: 16 }, // T Egreso-Titulacion
-      { wch: 16 }, // T Insercion
-      { wch: 25 }, // Correo
-      { wch: 16 }, // Telefono
-      { wch: 20 }, // Redes
-      { wch: 30 }, // Observaciones
-      { wch: 14 }, // Carrera
-      { wch: 20 }, // Fecha Generacion
-    ];
+      if (!habilitada || totalHoja === 0) {
+        const avisoVacio = habilitada
+          ? "Sin registros para esta hoja con los filtros actuales."
+          : `No incluido en la selección actual (filtro: solo ${tipo}).`;
+        XLSX.utils.sheet_add_aoa(worksheet, [[avisoVacio]], { origin: -1 });
+        XLSX.utils.book_append_sheet(workbook, worksheet, nombreHoja);
+        return 0;
+      }
 
-    XLSX.utils.book_append_sheet(workbook, worksheet, `Seguimiento_${tipo}`);
+      let ultimoId = 0;
+      let indice = 0;
+      while (true) {
+        const lote = await db
+          .select()
+          .from(personas)
+          .where(and(whereHoja, gt(personas.id, ultimoId)))
+          .orderBy(personas.id)
+          .limit(LOTE);
+        if (lote.length === 0) break;
 
-    // Generar Buffer binario en memoria RAM
+        const batchAoa = lote.map((r) => filaReporteArreglo(r, indice++, fechaGeneracion));
+        XLSX.utils.sheet_add_aoa(worksheet, batchAoa, { origin: -1 });
+        ultimoId = lote[lote.length - 1]!.id;
+        if (lote.length < LOTE) break;
+      }
+
+      XLSX.utils.book_append_sheet(workbook, worksheet, nombreHoja);
+      return indice;
+    };
+
+    const expTitulados = await construirHoja(
+      "Titulados",
+      tipo !== "EGRESADOS",
+      whereTitulados,
+      totalTitulados
+    );
+    const expEgresados = await construirHoja(
+      "Egresados",
+      tipo !== "TITULADOS",
+      whereEgresados,
+      totalEgresados
+    );
+    const totalExportado = expTitulados + expEgresados;
+
     const excelBuffer = XLSX.write(workbook, {
       type: "buffer",
       bookType: "xlsx",
@@ -358,7 +380,7 @@ export async function GET(request: NextRequest) {
       accion: "exportar",
       entidad: "personas",
       idUsuario: sesion.sub,
-      detalles: `Exportación Excel · ${tipo} · ${dataReporte.length} registros`,
+      detalles: `Exportación Excel (2 hojas) · ${tipo} · ${totalExportado} registros (${expTitulados} titulados, ${expEgresados} egresados)`,
       req: request,
     });
 

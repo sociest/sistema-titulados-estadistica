@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { aFiltroEnum } from "@/lib/filtros";
 import { personas } from "@/db/schema";
-import { and, eq, sql, type SQL } from "drizzle-orm";
+import { and, eq, or, sql, type SQL } from "drizzle-orm";
 import { exigirAdmin, errorInterno, leerSesionVigente } from "@/lib/guards";
 import { registrarAuditoria } from "@/lib/auditoria";
 import { verificarDescarga } from "@/lib/descargas";
@@ -83,30 +83,27 @@ export async function GET(req: NextRequest) {
     const vista = (sp.get("vista") ?? "TITULADOS").toUpperCase();
     const conDetalle = sp.get("conDetalle") === "1";
 
-    // Validar datos de firma sin lanzar 500 ante entrada inválida
-    let firmaData: { cargo: string; nombre: string } | undefined;
-    if (sp.get("cargo") || sp.get("nombre")) {
-      const checkFirma = firmaSchema.safeParse({
-        cargo: sp.get("cargo") ?? "",
-        nombre: sp.get("nombre") ?? "",
-      });
-      if (!checkFirma.success) {
-        return NextResponse.json(
-          { error: checkFirma.error.issues[0]?.message ?? "Datos de firma inválidos" },
-          { status: 400 }
-        );
-      }
-      firmaData = checkFirma.data;
+    // Exige firma institucional obligatoria (cargo y nombre completos).
+    const checkFirma = firmaSchema.safeParse({
+      cargo: sp.get("cargo") ?? "",
+      nombre: sp.get("nombre") ?? "",
+    });
+    if (!checkFirma.success) {
+      return NextResponse.json(
+        { error: checkFirma.error.issues[0]?.message ?? "La firma (cargo y nombre) es obligatoria para generar el PDF." },
+        { status: 400 }
+      );
     }
+    const firmaData = checkFirma.data;
 
     if (!["TITULADOS", "EGRESADOS", "COMPARATIVO"].includes(vista)) {
       return NextResponse.json({ error: "Vista inválida" }, { status: 400 });
     }
 
-    const conds: SQL[] = [];
+    const condsComun: SQL[] = [];
     // Baja lógica (decisión D3): los reportes de acreditación no cuentan las bajas.
     if (sp.get("incluirBajas") !== "true") {
-      conds.push(eq(personas.activo, true), eq(personas.estadoRegistro, "VALIDADO"));
+      condsComun.push(eq(personas.activo, true), eq(personas.estadoRegistro, "VALIDADO"));
     }
     const anioMinRaw = sp.get("anioMin");
     const anioMaxRaw = sp.get("anioMax");
@@ -114,33 +111,63 @@ export async function GET(req: NextRequest) {
     const anioMax = anioMaxRaw ? parseInt(anioMaxRaw, 10) : null;
     const sector = sp.get("sector");
     const sectorValido = aFiltroEnum(personas.sectorTrabajo, sector);
-    if (sectorValido) conds.push(eq(personas.sectorTrabajo, sectorValido));
+    if (sectorValido) condsComun.push(eq(personas.sectorTrabajo, sectorValido));
+
     const modalidad = sp.get("modalidad");
     const modalidadValida = aFiltroEnum(personas.modalidadTitulacion, modalidad, "TODAS");
-    if (modalidadValida) conds.push(eq(personas.modalidadTitulacion, modalidadValida));
-    if (anioMin !== null && Number.isFinite(anioMin))
-      conds.push(sql`coalesce(${personas.anioTitulacion}, ${personas.anioEgreso}) >= ${anioMin}`);
-    if (anioMax !== null && Number.isFinite(anioMax))
-      conds.push(sql`coalesce(${personas.anioTitulacion}, ${personas.anioEgreso}) <= ${anioMax}`);
 
-    const where = conds.length ? and(...conds) : undefined;
+    const condsTit: SQL[] = [...condsComun, eq(personas.tipo, "TITULADO")];
+    if (modalidadValida) condsTit.push(eq(personas.modalidadTitulacion, modalidadValida));
+    if (anioMin !== null && Number.isFinite(anioMin)) {
+      condsTit.push(sql`${personas.anioTitulacion} >= ${anioMin}`);
+    }
+    if (anioMax !== null && Number.isFinite(anioMax)) {
+      condsTit.push(sql`${personas.anioTitulacion} <= ${anioMax}`);
+    }
+
+    const condsEgr: SQL[] = [...condsComun, eq(personas.tipo, "EGRESADO")];
+    const whereTit = and(...condsTit)!;
+    const whereEgr = and(...condsEgr)!;
+    const whereVista =
+      vista === "TITULADOS"
+        ? whereTit
+        : vista === "EGRESADOS"
+          ? whereEgr
+          : or(whereTit, whereEgr);
 
     const ETIQUETA_SECTOR: Record<string, string> = {
       PUBLICO: "Público", PRIVADO: "Privado", ACADEMICO: "Académico / Investigación",
       ONG: "ONG / Fundaciones", OTRO: "Otro", NO_ESPECIFICADO: "Sin Especificar",
     };
+    const partesFiltro: string[] = [
+      `Sector: ${sectorValido ? ETIQUETA_SECTOR[sectorValido] ?? sectorValido : "Todos"}`,
+    ];
+    if (vista !== "EGRESADOS") {
+      partesFiltro.push(`Modalidad: ${modalidadValida ?? "Todas"}`);
+      const rango =
+        anioMin != null || anioMax != null
+          ? `${anioMin ?? "..."} - ${anioMax ?? "..."}`
+          : "Todas las gestiones";
+      partesFiltro.push(`Gestión: ${rango}`);
+    }
+    const filtrosTexto = partesFiltro.join("  ·  ");
 
-    const exprSector = sql<string>`coalesce(case when ${personas.sectorTrabajo} = 'OTRO' then nullif(trim(${personas.sectorTrabajoOtro}),'') else ${personas.sectorTrabajo}::text end, 'Sin Especificar')`;
+    const exprSector = sql<string>`coalesce(case when ${personas.sectorTrabajo} = 'OTRO'
+      then coalesce(nullif(trim(${personas.sectorTrabajoOtro}), ''), 'OTRO')
+      else ${personas.sectorTrabajo}::text end, 'NO_ESPECIFICADO')`;
     const exprCiudad = sql<string>`coalesce(nullif(trim(${personas.ciudadRegionTrabajo}),''),'No especificado')`;
+    const exprIntencion = sql<string>`case
+      when ${personas.planeaTitularse} = 'SI' and ${personas.inicioProcesoTitulacion} = 'SI' then 'En trámite de titulación'
+      when ${personas.planeaTitularse} = 'SI' then 'Planea titularse (sin iniciar)'
+      when ${personas.planeaTitularse} = 'NO' then 'No planea titularse'
+      when ${personas.planeaTitularse} = 'NO_SABE' then 'Aún no decide'
+      else 'Sin especificar'
+    end`;
 
-    const condDetalle =
-      vista === "TITULADOS"
-        ? and(where, eq(personas.tipo, "TITULADO"))
-        : vista === "EGRESADOS"
-          ? and(where, eq(personas.tipo, "EGRESADO"))
-          : where;
+    const necesitaTit = vista !== "EGRESADOS";
+    const necesitaEgr = vista !== "TITULADOS";
 
-    const [kpis, aniosRaw, sectores, geos, cohortes, modalidades, motivos, filasDetalle] = await Promise.all([
+    const [kpis, aniosRaw, sectores, geos, cohortes, modalidades, motivos, intencionRaw, filasDetalle] = await Promise.all([
       db
         .select({
           tipo: personas.tipo,
@@ -151,18 +178,20 @@ export async function GET(req: NextRequest) {
           promInsercion: sql<number>`coalesce(round(avg(${personas.tiempoInsercionLaboralMeses})::numeric,2),0)::float`,
         })
         .from(personas)
-        .where(where)
+        .where(whereVista)
         .groupBy(personas.tipo),
-      db
-        .select({
-          anio: sql<number>`coalesce(${personas.anioTitulacion}, ${personas.anioEgreso})::int`,
-          tipo: personas.tipo,
-          n: sql<number>`count(*)::int`,
-        })
-        .from(personas)
-        .where(and(where, sql`coalesce(${personas.anioTitulacion}, ${personas.anioEgreso}) is not null`))
-        .groupBy(sql`1`, personas.tipo)
-        .orderBy(sql`1`),
+      necesitaTit
+        ? db
+            .select({
+              anio: sql<number>`${personas.anioTitulacion}::int`,
+              tipo: personas.tipo,
+              n: sql<number>`count(*)::int`,
+            })
+            .from(personas)
+            .where(and(whereTit, sql`${personas.anioTitulacion} is not null`))
+            .groupBy(sql`1`, personas.tipo)
+            .orderBy(sql`1`)
+        : Promise.resolve([]),
       db
         .select({
           tipo: personas.tipo,
@@ -170,7 +199,7 @@ export async function GET(req: NextRequest) {
           n: sql<number>`count(*)::int`,
         })
         .from(personas)
-        .where(where)
+        .where(whereVista)
         .groupBy(personas.tipo, exprSector)
         .orderBy(sql`3 desc`),
       db
@@ -180,38 +209,57 @@ export async function GET(req: NextRequest) {
           n: sql<number>`count(*)::int`,
         })
         .from(personas)
-        .where(where)
+        .where(whereVista)
         .groupBy(personas.tipo, exprCiudad)
         .orderBy(sql`3 desc`),
-      db
-        .select({
-          cohorte: sql<string>`coalesce(nullif(trim(${personas.semestreIngreso}),''),'No registrado')`,
-          titulados: sql<number>`count(*) filter (where ${personas.tipo}='TITULADO')::int`,
-          egresados: sql<number>`count(*) filter (where ${personas.tipo}='EGRESADO')::int`,
-          total: sql<number>`count(*)::int`,
-        })
-        .from(personas)
-        .where(where)
-        .groupBy(sql`1`)
-        .orderBy(sql`1`),
-      db
-        .select({
-          modalidad: sql<string>`coalesce(${personas.modalidadTitulacion}::text,'Sin especificar')`,
-          n: sql<number>`count(*)::int`,
-        })
-        .from(personas)
-        .where(and(where, eq(personas.tipo, "TITULADO")))
-        .groupBy(sql`1`)
-        .orderBy(sql`2 desc`),
-      db
-        .select({
-          motivo: sql<string>`coalesce(${personas.motivoNoTitulacion}::text,'Sin especificar')`,
-          n: sql<number>`count(*)::int`,
-        })
-        .from(personas)
-        .where(and(where, eq(personas.tipo, "EGRESADO"), sql`${personas.motivoNoTitulacion} is not null`))
-        .groupBy(sql`1`)
-        .orderBy(sql`2 desc`),
+      necesitaTit
+        ? db
+            .select({
+              cohorte: sql<string>`${personas.anioTitulacion}::text`,
+              titulados: sql<number>`count(*)::int`,
+              egresados: sql<number>`0::int`,
+              total: sql<number>`count(*)::int`,
+              empleados: sql<number>`count(*) filter (where ${personas.estadoLaboral} in ('EMPLEADO','INDEPENDIENTE'))::int`,
+              enEstadistica: sql<number>`count(*) filter (where ${personas.estadoLaboral} in ('EMPLEADO','INDEPENDIENTE') and ${personas.trabajaEnEstadistica} is true)::int`,
+            })
+            .from(personas)
+            .where(and(whereTit, sql`${personas.anioTitulacion} is not null`))
+            .groupBy(personas.anioTitulacion)
+            .orderBy(sql`${personas.anioTitulacion} desc`)
+        : Promise.resolve([]),
+      necesitaTit
+        ? db
+            .select({
+              modalidad: sql<string>`coalesce(${personas.modalidadTitulacion}::text,'Sin especificar')`,
+              n: sql<number>`count(*)::int`,
+            })
+            .from(personas)
+            .where(whereTit)
+            .groupBy(sql`1`)
+            .orderBy(sql`2 desc`)
+        : Promise.resolve([]),
+      necesitaEgr
+        ? db
+            .select({
+              motivo: sql<string>`coalesce(${personas.motivoNoTitulacion}::text,'Sin especificar')`,
+              n: sql<number>`count(*)::int`,
+            })
+            .from(personas)
+            .where(and(whereEgr, sql`${personas.motivoNoTitulacion} is not null`))
+            .groupBy(sql`1`)
+            .orderBy(sql`2 desc`)
+        : Promise.resolve([]),
+      necesitaEgr
+        ? db
+            .select({
+              categoria: exprIntencion,
+              cantidad: sql<number>`count(*)::int`,
+            })
+            .from(personas)
+            .where(whereEgr)
+            .groupBy(exprIntencion)
+            .orderBy(sql`2 desc`)
+        : Promise.resolve([]),
       conDetalle
         ? db
             .select({
@@ -219,13 +267,12 @@ export async function GET(req: NextRequest) {
               nombresApellidos: personas.nombresApellidos,
               tipo: personas.tipo,
               anioTitulacion: personas.anioTitulacion,
-              anioEgreso: personas.anioEgreso,
               modalidadTitulacion: personas.modalidadTitulacion,
               sectorTrabajo: personas.sectorTrabajo,
               ciudadRegionTrabajo: personas.ciudadRegionTrabajo,
             })
             .from(personas)
-            .where(condDetalle)
+            .where(whereVista)
             .orderBy(personas.nombresApellidos)
             .limit(601)
         : Promise.resolve([]),
@@ -256,6 +303,7 @@ export async function GET(req: NextRequest) {
 
     const buffer = await generarReportePdf({
       vista: vista as "TITULADOS" | "EGRESADOS" | "COMPARATIVO",
+      filtrosTexto,
       kpis: {
         totalTitulados: t?.total ?? 0,
         tasaEmpleabilidadTitulados: pct(t?.empleados ?? 0, t?.total ?? 0),
@@ -274,6 +322,7 @@ export async function GET(req: NextRequest) {
       cohortes,
       modalidades: modalidades.map((m) => ({ modalidad: m.modalidad, total: m.n })),
       motivos: motivos.map((m) => ({ motivo: m.motivo, total: m.n })),
+      intencionEgresados: intencionRaw,
       personas: detalle,
       firma: firmaData,
     });
@@ -288,13 +337,11 @@ export async function GET(req: NextRequest) {
       req,
     });
 
-    // NextResponse espera un BodyInit del DOM; Buffer sirve solo si se le da su
-    // ArrayBuffer subyacente.
     return new NextResponse(new Uint8Array(buffer), {
       status: 200,
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="Reporte_Seguimiento_${vista}_${sello}.pdf"`,
+        "Content-Disposition": `attachment; filename="Indicadores_${vista}_${sello}.pdf"`,
         "Cache-Control": "no-store, max-age=0",
       },
     });

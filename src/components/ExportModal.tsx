@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { X, Download, FileSpreadsheet, FileText, Loader2, ShieldCheck } from "lucide-react";
+import { X, Download, FileSpreadsheet, FileText, Loader2, ShieldCheck, Clock, Layers } from "lucide-react";
+import InfoTooltip from "@/components/InfoTooltip";
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -16,6 +17,20 @@ interface ExportModalProps {
 
 type PreviewRow = Record<string, string | number>;
 
+interface PreviewMeta {
+  totalReal: number;
+  totalTitulados: number;
+  totalEgresados: number;
+  tiempoEstimadoSeg: number;
+}
+
+function formatearTiempoEstimado(segundos: number): string {
+  if (segundos < 60) return `~${segundos} ${segundos === 1 ? "segundo" : "segundos"}`;
+  const mins = Math.floor(segundos / 60);
+  const segs = segundos % 60;
+  return segs > 0 ? `~${mins} min ${segs} s` : `~${mins} min`;
+}
+
 export default function ExportModal({
   isOpen,
   onClose,
@@ -26,6 +41,7 @@ export default function ExportModal({
   aviso,
 }: ExportModalProps) {
   const [data, setData] = useState<PreviewRow[]>([]);
+  const [meta, setMeta] = useState<PreviewMeta | null>(null);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -36,23 +52,39 @@ export default function ExportModal({
       return;
     }
 
+    const controller = new AbortController();
     const fetchPreview = async () => {
       setLoading(true);
       setError("");
       try {
-        const res = await fetch(`/api/exportar/preview?${params.toString()}`);
+        const query = new URLSearchParams(params);
+        query.set("formato", formato);
+        const res = await fetch(`/api/exportar/preview?${query.toString()}`, {
+          signal: controller.signal,
+        });
         if (!res.ok) throw new Error("Error al cargar datos");
         const json = await res.json();
-        setData(json.data || []);
+        if (!controller.signal.aborted) {
+          const rows = Array.isArray(json.data) ? json.data : [];
+          setData(rows);
+          setMeta({
+            totalReal: typeof json.totalReal === "number" ? json.totalReal : rows.length,
+            totalTitulados: typeof json.totalTitulados === "number" ? json.totalTitulados : 0,
+            totalEgresados: typeof json.totalEgresados === "number" ? json.totalEgresados : 0,
+            tiempoEstimadoSeg: typeof json.tiempoEstimadoSeg === "number" ? json.tiempoEstimadoSeg : 1,
+          });
+        }
       } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") return;
         setError("No se pudieron cargar los datos para previsualizar.");
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
-    fetchPreview();
-  }, [isOpen, params]);
+    void fetchPreview();
+    return () => controller.abort();
+  }, [isOpen, params, formato]);
 
   if (!isOpen) return null;
 
@@ -93,10 +125,12 @@ export default function ExportModal({
             </div>
             <div>
               <h2 className="text-lg font-black text-slate-900 dark:text-white">
-                Vista de datos de {title}
+                Vista previa de exportación ({title})
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Primeros {data.length} registros (máximo 50 en previsualización)
+                {meta
+                  ? `Mostrando ${data.length} de ${meta.totalReal.toLocaleString("es-BO")} registros (sin límite máximo de exportación)`
+                  : `Primeros ${data.length} registros (máximo 50 en previsualización)`}
               </p>
             </div>
           </div>
@@ -107,6 +141,34 @@ export default function ExportModal({
             <X className="w-5 h-5 text-slate-500 dark:text-slate-400" />
           </button>
         </div>
+
+        {/* Resumen de estructura y tiempo estimado */}
+        {!loading && !error && meta && (
+          <div className="px-6 py-3 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-3 text-slate-700 dark:text-slate-200">
+              {formato === "excel" && (
+                <span className="inline-flex items-center gap-1.5 font-semibold bg-emerald-50 dark:bg-emerald-950/70 text-emerald-900 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 rounded-lg">
+                  <Layers className="w-3.5 h-3.5 shrink-0" />
+                  2 hojas ordenadas: 1. Titulados ({meta.totalTitulados.toLocaleString("es-BO")}) · 2. Egresados ({meta.totalEgresados.toLocaleString("es-BO")})
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
+                <Clock className="w-3.5 h-3.5 text-blue-700 dark:text-blue-400 shrink-0" />
+                Tiempo estimado: <b>{formatearTiempoEstimado(meta.tiempoEstimadoSeg)}</b>
+                <InfoTooltip
+                  icon="help"
+                  align="left"
+                  content="Cálculo aproximado según el volumen de registros (p. ej., 1 000 000 registros puede demorar ~3 min en Excel o ~1 min en CSV). No existe tope máximo de filas."
+                />
+              </span>
+            </div>
+            {meta.totalReal >= 50_000 && (
+              <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 px-2.5 py-1 rounded-lg">
+                Volumen alto: mantenga esta pestaña abierta hasta que finalice la descarga.
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Content */}
         <div className="flex-1 overflow-auto p-6">
@@ -162,11 +224,14 @@ export default function ExportModal({
 
         {/* Footer */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-6 py-4 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
-          {aviso && (
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-sm leading-relaxed">
-              <ShieldCheck className="w-3.5 h-3.5 inline mr-1 -mt-0.5 text-emerald-600" />
-              {aviso}
-            </p>
+          {aviso ? (
+            <div className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span className="font-semibold">Enlace temporal seguro</span>
+              <InfoTooltip title="Descarga protegida" align="left" content={aviso} />
+            </div>
+          ) : (
+            <span />
           )}
           <div className="flex items-center justify-end gap-3">
             <button

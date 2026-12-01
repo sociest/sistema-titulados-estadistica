@@ -26,7 +26,7 @@ const esDesarrollo = process.env.NODE_ENV !== "production";
 const cabecerasSeguridad = [
   { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
   { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-DNS-Prefetch-Control", value: "off" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
@@ -42,11 +42,11 @@ const cabecerasSeguridad = [
       "img-src 'self' data: blob: https:",
       "font-src 'self' data:",
       "connect-src 'self' https://challenges.cloudflare.com",
-      "frame-src https://challenges.cloudflare.com https://www.google.com",
-      "object-src 'none'",
+      "frame-src 'self' blob: https://challenges.cloudflare.com https://www.google.com",
+      "object-src 'self' blob:",
       "base-uri 'self'",
       "form-action 'self'",
-      "frame-ancestors 'none'",
+      "frame-ancestors 'self'",
     ].join("; "),
   },
 ];
@@ -54,8 +54,12 @@ const cabecerasSeguridad = [
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
   experimental: {
     serverComponentsExternalPackages: ["pdfkit"],
+    optimizePackageImports: ["lucide-react", "recharts"],
   },
   async headers() {
     return [

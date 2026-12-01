@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth";
 import { ShieldCheck, GraduationCap, BookOpen, Users, LogIn, Info, Eye, EyeOff, PlayCircle, X } from "lucide-react";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import TurnstileWidget from "@/components/TurnstileWidget";
+import InfoTooltip from "@/components/InfoTooltip";
 
 function LoginForm() {
   const [ci, setCi] = useState("");
@@ -81,7 +82,7 @@ function LoginForm() {
         } catch {}
         setTimeout(() => {
           router.push("/cambiar-correo");
-        }, 900);
+        }, 200);
         return;
       }
 
@@ -100,7 +101,7 @@ function LoginForm() {
           } catch {}
           setTimeout(() => {
             router.push("/cambiar-correo");
-          }, 900);
+          }, 200);
           return;
         }
         throw new Error(data.error || "No se pudo iniciar sesión");
@@ -110,7 +111,7 @@ function LoginForm() {
       await refrescar();
       setLogueando(data.rol);
 
-      setTimeout(() => router.push(destinoPara(data.rol)), 900);
+      setTimeout(() => router.push(destinoPara(data.rol)), 200);
     } catch (e: any) {
       setErr(e.message);
     } finally {
@@ -187,8 +188,12 @@ function LoginForm() {
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 inline-flex items-center gap-1.5">
                 Contraseña
+                <InfoTooltip
+                  icon="help"
+                  content="Si es su primer ingreso o olvidó su clave, recupérela por correo. Ante cualquier inconveniente, contacte a Secretaría de Estadística."
+                />
               </label>
               <div className="relative mt-1">
                 <input
@@ -217,9 +222,6 @@ function LoginForm() {
                   {mostrarPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-              <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                Si es su primer ingreso o no recuerda su contraseña, puede configurarla por correo.
-              </p>
             </div>
 
             {err && (
@@ -261,11 +263,6 @@ function LoginForm() {
               ¿Necesita ayuda para iniciar sesión?
             </button>
           </div>
-
-          <p className="mt-6 text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed border-t border-slate-200 dark:border-slate-800 pt-4">
-            Si no puede acceder, comuníquese con la Secretaría de la Carrera de Estadística.
-            Nunca comparta su cédula ni su contraseña.
-          </p>
         </div>
       </div>
 

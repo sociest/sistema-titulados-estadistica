@@ -41,6 +41,7 @@ const decisionSchema = z.object({
   id: z.number().int().positive(),
   estado: z.enum(["ACEPTADO", "RECHAZADO"]),
   detalle: z.string().trim().max(4000).optional(),
+  anioTitulacion: z.number().int().min(1950).max(new Date().getFullYear() + 1).optional(),
 }).strict();
 
 export async function PATCH(req: NextRequest) {
@@ -61,6 +62,9 @@ export async function PATCH(req: NextRequest) {
   const detalle = parsed.data.detalle?.trim() || null;
   if (parsed.data.estado === "RECHAZADO" && !detalle) {
     return NextResponse.json({ error: "El motivo es obligatorio para rechazar la solicitud" }, { status: 400 });
+  }
+  if (parsed.data.estado === "ACEPTADO" && !parsed.data.anioTitulacion) {
+    return NextResponse.json({ error: "El año de titulación es obligatorio para aceptar la solicitud" }, { status: 400 });
   }
 
   const sesion = await leerSesionVigente(req);
@@ -99,6 +103,7 @@ export async function PATCH(req: NextRequest) {
             tipo: "TITULADO",
             estadoRegistro: "VALIDADO",
             fechaValidacion: ahora,
+            anioTitulacion: parsed.data.anioTitulacion!,
             planeaTitularse: null,
             inicioProcesoTitulacion: null,
             motivoNoTitulacion: null,

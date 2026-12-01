@@ -133,9 +133,6 @@ export const personas = pgTable(
     realizoCursoUltimos3Anos: boolean("realizo_curso_ultimos_3_anios"),
     ultimoCurso: varchar("ultimocurso", { length: 200 }),
     genero: generoEnum("genero").notNull().default("PREFIERO_NO_DECIR"),
-    semestreIngreso: varchar("semestre_ingreso", { length: 20 }), // ej. "I/2018", "II/2019"
-    semestreEgreso: varchar("semestre_egreso", { length: 30 }),   // ej. "1er semestre 2023", "I/2023"
-    anioEgreso: integer("anio_egreso"),
 
     // ── Campos Exclusivos de Titulados (Kardex 'K') ───────────────────────────
     anioTitulacion: integer("anio_titulacion"),
@@ -236,7 +233,6 @@ export const personas = pgTable(
     estadoLaboralIdx: index("idx_personas_estado_laboral").on(table.estadoLaboral),
     sectorTrabajoIdx: index("idx_personas_sector_trabajo").on(table.sectorTrabajo),
     anioTitulacionIdx: index("idx_personas_anio_titulacion").on(table.anioTitulacion),
-    anioEgresoIdx: index("idx_personas_anio_egreso").on(table.anioEgreso),
     ciudadIdx: index("idx_personas_ciudad").on(table.ciudadRegionTrabajo),
     activoIdx: index("idx_personas_activo").on(table.activo),
   })

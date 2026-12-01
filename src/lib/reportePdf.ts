@@ -30,15 +30,24 @@ export interface FirmaReporte {
 
 export interface DatosReporte {
   vista: "TITULADOS" | "EGRESADOS" | "COMPARATIVO";
+  filtrosTexto?: string;
   kpis: KpiReporte;
   porAnio: Array<{ anio: number; titulados: number; egresados: number }>;
   sectoresTitulados: Array<{ name: string; valor: number }>;
   sectoresEgresados: Array<{ name: string; valor: number }>;
   geografiaTitulados: Array<{ ciudad: string; total: number }>;
   geografiaEgresados: Array<{ ciudad: string; total: number }>;
-  cohortes: Array<{ cohorte: string; titulados: number; egresados: number; total: number }>;
+  cohortes: Array<{
+    cohorte: string;
+    titulados: number;
+    egresados?: number;
+    total?: number;
+    empleados?: number;
+    enEstadistica?: number;
+  }>;
   modalidades: Array<{ modalidad: string; total: number }>;
   motivos: Array<{ motivo: string; total: number }>;
+  intencionEgresados?: Array<{ categoria: string; cantidad: number }>;
   personas: Array<Record<string, unknown>>;
   firma?: FirmaReporte;
 }
@@ -118,36 +127,69 @@ export function generarReportePdf(datos: DatosReporte): Promise<Buffer> {
       timeStyle: "short",
     });
 
-    // ── Encabezado institucional ──────────────────────────────────────────────
-    doc.rect(0, 0, doc.page.width, 105).fill(AZUL);
-    doc.fillColor("#ffffff").fontSize(9).font("Helvetica-Bold")
-       .text("UNIVERSIDAD MAYOR DE SAN ANDRÉS", M, 26, { characterSpacing: 1 });
-    doc.fontSize(8).font("Helvetica")
-       .text("Facultad de Ciencias Puras y Naturales", M, 38);
-    doc.fontSize(15).font("Helvetica-Bold")
-       .text("CARRERA DE ESTADÍSTICA", M, 55);
-    doc.fontSize(10).font("Helvetica")
-       .text("Sistema de Seguimiento a Titulados y Egresados", M, 74);
-    doc.fontSize(9)
-       .text(`Vista: ${datos.vista}  ·  Generado: ${fecha}`, M, 90);
+    const tituloInforme =
+      datos.vista === "TITULADOS"
+        ? "INFORME OFICIAL DE INDICADORES DE TITULADOS"
+        : datos.vista === "EGRESADOS"
+          ? "INFORME OFICIAL DE INDICADORES DE EGRESADOS"
+          : "INFORME COMPARATIVO DE TITULADOS Y EGRESADOS";
 
-    doc.fillColor("#0f172a").y = 130;
+    const etiquetaVista =
+      datos.vista === "TITULADOS"
+        ? "Titulados (Con título profesional)"
+        : datos.vista === "EGRESADOS"
+          ? "Egresados (Plan de estudios concluido)"
+          : "Comparativo General";
 
+    // ── Carátula institucional formal ─────────────────────────────────────────
+    doc.rect(0, 0, doc.page.width, 82).fill(AZUL);
+    doc.rect(0, 82, doc.page.width, 3.5).fill("#d97706");
+
+    doc.fillColor("#e2e8f0").fontSize(8.5).font("Helvetica-Bold")
+      .text("UNIVERSIDAD MAYOR DE SAN ANDRÉS  ·  FACULTAD DE CIENCIAS PURAS Y NATURALES", M, 20, { characterSpacing: 0.7 });
+    doc.fillColor("#ffffff").fontSize(15).font("Helvetica-Bold")
+      .text("CARRERA DE ESTADÍSTICA", M, 35);
+    doc.fillColor("#cbd5e1").fontSize(9.5).font("Helvetica")
+      .text("Sistema de Seguimiento a Titulados y Egresados · Documento para Impresión y Acreditación", M, 56);
+
+    // Caja formal de carátula y alcance del informe
+    const yCaratula = 98;
+    doc.rect(M, yCaratula, ANCHO, 80).fill("#f8fafc").lineWidth(0.8).strokeColor("#cbd5e1").stroke();
+    doc.rect(M, yCaratula, 4, 80).fill(AZUL);
+
+    doc.fillColor(AZUL).fontSize(13).font("Helvetica-Bold")
+      .text(tituloInforme, M + 14, yCaratula + 11, { width: ANCHO - 24 });
+    doc.fillColor("#334155").fontSize(8.5).font("Helvetica")
+      .text(`Selección del informe: ${etiquetaVista}`, M + 14, yCaratula + 32, { width: ANCHO - 24 });
+    doc.text(`Filtros aplicados: ${datos.filtrosTexto ?? "Sin filtros adicionales"}`, M + 14, yCaratula + 45, {
+      width: ANCHO - 24,
+      ellipsis: true,
+    });
+    const textoFirmaMeta = datos.firma
+      ? `Emitido: ${fecha}   |   Responsable: ${datos.firma.cargo} ${datos.firma.nombre}`
+      : `Emitido: ${fecha}`;
+    doc.fillColor(GRIS).fontSize(8)
+      .text(textoFirmaMeta, M + 14, yCaratula + 60, { width: ANCHO - 24, ellipsis: true });
+
+    doc.fillColor("#0f172a").y = yCaratula + 94;
+
+    let numSeccion = 1;
     const seccion = (titulo: string) => {
-      if (doc.y > doc.page.height - 90) doc.addPage();
-      doc.moveDown(0.6);
+      if (doc.y > doc.page.height - 95) doc.addPage();
+      doc.moveDown(0.5);
       const y = doc.y;
       doc.rect(M, y + 1, 3, 13).fill("#d97706");
-      doc.fillColor(AZUL).fontSize(12).font("Helvetica-Bold").text(titulo, M + 9, y);
+      doc.fillColor(AZUL).fontSize(11.5).font("Helvetica-Bold").text(`${numSeccion++}. ${titulo}`, M + 9, y);
       doc.font("Helvetica");
-      doc.y = y + 20;
+      doc.y = y + 19;
     };
 
     const tabla = (
       cabeceras: string[],
       anchos: number[],
       filas: string[][],
-      colorFila?: (i: number) => string
+      colorFila?: (i: number) => string,
+      despuesDeFila?: (idx: number, yFila: number) => void
     ) => {
       const y = doc.y;
       let x = M;
@@ -158,6 +200,7 @@ export function generarReportePdf(datos: DatosReporte): Promise<Buffer> {
         x += anchos[i]!;
       });
       doc.font("Helvetica").fontSize(8);
+      doc.y = y + 16;
 
       filas.forEach((fila, idx) => {
         if (doc.y > doc.page.height - 70) {
@@ -172,6 +215,7 @@ export function generarReportePdf(datos: DatosReporte): Promise<Buffer> {
             xx += anchos[i]!;
           });
           doc.font("Helvetica").fontSize(8);
+          doc.y = yy + 16;
         }
 
         const yf = doc.y;
@@ -183,100 +227,134 @@ export function generarReportePdf(datos: DatosReporte): Promise<Buffer> {
           doc.text(celda ?? "", xf + 4, yf + 3.5, { width: anchos[i]! - 8, ellipsis: true, lineBreak: false });
           xf += anchos[i]!;
         });
-        doc.fillColor("#0f172a");
+        despuesDeFila?.(idx, yf);
+        doc.fillColor("#0f172a").fontSize(8);
         doc.y = yf + 14;
       });
       doc.moveDown(0.4);
     };
 
-    // ── 1. Indicadores ────────────────────────────────────────────────────────
-    seccion("1. Indicadores consolidados");
-
+    // ── 1. Indicadores según la vista seleccionada ────────────────────────────
     const k = datos.kpis;
-    const cajas: Array<[string, string]> = [
-      ["Total titulados", String(k.totalTitulados)],
-      ["Empleabilidad titulados", `${k.tasaEmpleabilidadTitulados.toFixed(1)} %`],
-      ["Egreso → título (prom.)", `${k.tiempoPromedioEgresoTitulacion.toFixed(1)} meses`],
-      ["Inserción laboral tit.", `${k.tiempoPromedioInsercionTitulados.toFixed(1)} meses`],
-      ["Empleo en Estadística", `${k.porcentajeEmpleoEstadistica.toFixed(1)} %`],
-      ["Total egresados", String(k.totalEgresados)],
-      ["Empleabilidad egresados", `${k.tasaEmpleabilidadEgresados.toFixed(1)} %`],
-      ["Inserción laboral egres.", `${k.tiempoPromedioInsercionEgresados.toFixed(1)} meses`],
+    const dibujarTarjetasKpi = (tarjetas: Array<[string, string, string]>, cols: number) => {
+      const gap = 6;
+      const anchoCaja = (ANCHO - gap * (cols - 1)) / cols;
+      const altoCaja = 48;
+      const yBase = doc.y;
+      tarjetas.forEach(([titulo, valor, nota], i) => {
+        const col = i % cols;
+        const fila = Math.floor(i / cols);
+        const x = M + col * (anchoCaja + gap);
+        const y = yBase + fila * (altoCaja + 6);
+        doc.rect(x, y, anchoCaja, altoCaja).fill("#f8fafc").lineWidth(0.6).strokeColor("#cbd5e1").stroke();
+        doc.rect(x, y, anchoCaja, 2.5).fill(AZUL);
+        doc.fillColor(GRIS).fontSize(6.8).font("Helvetica-Bold")
+          .text(titulo.toUpperCase(), x + 6, y + 6, { width: anchoCaja - 12, ellipsis: true, lineBreak: false });
+        doc.fillColor(AZUL).fontSize(13).font("Helvetica-Bold")
+          .text(valor, x + 6, y + 17, { width: anchoCaja - 12, lineBreak: false });
+        doc.fillColor("#64748b").fontSize(6.2).font("Helvetica")
+          .text(nota, x + 6, y + 34, { width: anchoCaja - 12, ellipsis: true, lineBreak: false });
+      });
+      doc.y = yBase + (altoCaja + 6) * Math.ceil(tarjetas.length / cols) + 4;
+    };
+
+    const kpisTitulados: Array<[string, string, string]> = [
+      ["Nro Titulados Registrados", String(k.totalTitulados), "Titulados registrados en el sistema"],
+      ["Empleabilidad", `${k.tasaEmpleabilidadTitulados.toFixed(1)} %`, "Titulados empleados o independientes"],
+      ["Tiempo promedio: Egreso a Titulación", `${k.tiempoPromedioEgresoTitulacion.toFixed(1)} meses`, "Meses promedio desde egreso a título"],
+      ["Inserción Laboral: 1er empleo", `${k.tiempoPromedioInsercionTitulados.toFixed(1)} meses`, "Meses promedio hasta el 1er empleo"],
+      ["Área Estadística: Empleo afín", `${k.porcentajeEmpleoEstadistica.toFixed(1)} %`, "Empleo en área afín a la carrera"],
     ];
 
-    const anchoCaja = (ANCHO - 12) / 4;
-    cajas.forEach(([titulo, valor], i) => {
-      const col = i % 4;
-      const fila = Math.floor(i / 4);
-      const x = M + col * (anchoCaja + 4);
-      const y = doc.y + fila * 42;
-      doc.rect(x, y, anchoCaja, 36).fill("#f8fafc").lineWidth(0.5).strokeColor("#cbd5e1").stroke();
-      doc.fillColor(GRIS).fontSize(7).font("Helvetica-Bold")
-         .text(titulo.toUpperCase(), x + 6, y + 6, { width: anchoCaja - 12 });
-      doc.fillColor(AZUL).fontSize(14).font("Helvetica-Bold")
-         .text(valor, x + 6, y + 18, { width: anchoCaja - 12 });
-    });
-    doc.y += 42 * Math.ceil(cajas.length / 4) + 6;
-    doc.fontSize(7).fillColor(GRIS)
-       .text(
-         "Empleabilidad = empleado o independiente sobre el total del grupo. Tiempo de inserción = meses hasta el primer empleo.",
-         M, doc.y, { align: "left" }
-       );
+    const kpisEgresados: Array<[string, string, string]> = [
+      ["Nro Egresados Registrados", String(k.totalEgresados), "Con plan de estudios concluido"],
+      ["Empleabilidad: Tasa en egresados", `${k.tasaEmpleabilidadEgresados.toFixed(1)} %`, "Egresados con empleo activo"],
+      ["Inserción: Tiempo hasta 1er empleo", `${k.tiempoPromedioInsercionEgresados.toFixed(1)} meses`, "Meses desde egreso al 1er empleo"],
+    ];
+
+    if (datos.vista === "TITULADOS") {
+      seccion("Indicadores clave — Titulados");
+      dibujarTarjetasKpi(kpisTitulados.slice(0, 3), 3);
+      dibujarTarjetasKpi(kpisTitulados.slice(3), 2);
+    } else if (datos.vista === "EGRESADOS") {
+      seccion("Indicadores clave — Egresados");
+      dibujarTarjetasKpi(kpisEgresados, 3);
+    } else {
+      seccion("Indicadores clave — Titulados y Egresados");
+      dibujarTarjetasKpi(kpisTitulados.slice(0, 3), 3);
+      dibujarTarjetasKpi(kpisTitulados.slice(3), 2);
+      dibujarTarjetasKpi(kpisEgresados, 3);
+    }
     doc.font("Helvetica").fillColor("#0f172a");
 
-    // ── 2. Titulados por año ──────────────────────────────────────────────────
-    if (datos.porAnio.length) {
-      seccion("2. Distribución por año de egreso / titulación");
-      const max = Math.max(...datos.porAnio.map((a) => a.titulados + a.egresados), 1);
-      tabla(
-        ["Año", "Titulados", "Egresados", "Total", "Distribución"],
-        [50, 60, 60, 50, ANCHO - 220],
-        datos.porAnio.map((a) => [
-          String(a.anio),
-          String(a.titulados),
-          String(a.egresados),
-          String(a.titulados + a.egresados),
-          " ",
-        ])
-      );
-      // Redibujar las barras encima de la última columna.
-      const inicioBarras = doc.y - datos.porAnio.length * 14 - 6;
-      let yb = inicioBarras + 20;
-      for (const a of datos.porAnio) {
-        const total = a.titulados + a.egresados;
-        const x = M + 50 + 60 + 60 + 50 + 4;
-        const w = ANCHO - 220 - 8;
-        barra(doc, x, yb + 2, w, 9, total / max, AZUL);
-        doc.fillColor("#475569").fontSize(7)
-           .text(`${((total / max) * 100).toFixed(0)}%`, x + w + 2, yb + 2);
-        yb += 14;
+    // ── Secciones exclusivas de Titulados ─────────────────────────────────────
+    if (datos.vista !== "EGRESADOS") {
+      if (datos.porAnio.length) {
+        seccion("Titulados por año de titulación (validados)");
+        const max = Math.max(...datos.porAnio.map((a) => a.titulados), 1);
+        const anchoBarras = ANCHO - 135;
+        tabla(
+          ["Año", "Titulados", "Distribución"],
+          [60, 75, anchoBarras],
+          datos.porAnio.map((a) => [String(a.anio), String(a.titulados), " "]),
+          undefined,
+          (idx, yf) => {
+            const item = datos.porAnio[idx];
+            if (!item) return;
+            const x = M + 60 + 75 + 4;
+            const w = anchoBarras - 32;
+            barra(doc, x, yf + 2.5, w, 9, item.titulados / max, AZUL);
+            doc.fillColor("#475569").fontSize(7)
+              .text(`${((item.titulados / max) * 100).toFixed(0)}%`, x + w + 4, yf + 3, { lineBreak: false });
+          }
+        );
       }
-      doc.y = yb + 8;
     }
 
-    // ── 3. Sector laboral ─────────────────────────────────────────────────────
+    // ── Situación e intención de titulación (exclusiva Egresados) ─────────────
+    if (datos.vista !== "TITULADOS" && datos.intencionEgresados?.length) {
+      seccion("Situación e intención de titulación (egresados)");
+      const totalInt = datos.intencionEgresados.reduce((a, b) => a + b.cantidad, 0) || 1;
+      tabla(
+        ["Situación declarada", "Egresados", "%", "Distribución"],
+        [ANCHO - 250, 70, 50, 130],
+        datos.intencionEgresados.map((item) => [
+          item.categoria,
+          String(item.cantidad),
+          `${((item.cantidad / totalInt) * 100).toFixed(1)} %`,
+          " ",
+        ]),
+        undefined,
+        (idx, yf) => {
+          const item = datos.intencionEgresados?.[idx];
+          if (!item) return;
+          barra(doc, M + ANCHO - 250 + 70 + 50 + 6, yf + 2.5, 118, 9, item.cantidad / totalInt, AMBAR);
+        }
+      );
+    }
+
+    // ── Sector laboral de la vista seleccionada ───────────────────────────────
     const sectores = datos.vista === "EGRESADOS" ? datos.sectoresEgresados : datos.sectoresTitulados;
     if (sectores.length) {
-      seccion(`3. Distribución por sector laboral (${datos.vista === "EGRESADOS" ? "egresados" : "titulados"})`);
+      seccion(`Distribución por sector laboral (${datos.vista === "EGRESADOS" ? "egresados" : "titulados"})`);
       const totalSector = sectores.reduce((a, s) => a + s.valor, 0) || 1;
       tabla(
         ["Sector", "Registros", "%", "Distribución"],
         [ANCHO - 250, 70, 50, 130],
-        sectores.map((s) => [s.name, String(s.valor), `${((s.valor / totalSector) * 100).toFixed(1)} %`, " "])
+        sectores.map((s) => [s.name, String(s.valor), `${((s.valor / totalSector) * 100).toFixed(1)} %`, " "]),
+        undefined,
+        (idx, yf) => {
+          const s = sectores[idx];
+          if (!s) return;
+          barra(doc, M + ANCHO - 250 + 70 + 50 + 6, yf + 2.5, 118, 9, s.valor / totalSector, VERDE);
+        }
       );
-      const y0 = doc.y - sectores.length * 14 - 6;
-      let y = y0 + 20;
-      for (const s of sectores) {
-        barra(doc, M + ANCHO - 250 + 70 + 50 + 6, y + 2, 118, 9, s.valor / totalSector, VERDE);
-        y += 14;
-      }
-      doc.y = y + 8;
     }
 
-    // ── 4. Geografía ──────────────────────────────────────────────────────────
+    // ── Geografía de la vista seleccionada ────────────────────────────────────
     const geo = datos.vista === "EGRESADOS" ? datos.geografiaEgresados : datos.geografiaTitulados;
     if (geo.length) {
-      seccion("4. Distribución geográfica");
+      seccion(`Distribución geográfica (${datos.vista === "EGRESADOS" ? "egresados" : "titulados"})`);
       const totalGeo = geo.reduce((a, g) => a + g.total, 0) || 1;
       tabla(
         ["Ciudad / región / país", "Registros", "%"],
@@ -285,25 +363,30 @@ export function generarReportePdf(datos: DatosReporte): Promise<Buffer> {
       );
     }
 
-    // ── 5. Cohortes ───────────────────────────────────────────────────────────
+    // ── Resumen de Titulados por Gestión ──────────────────────────────────────
     if (datos.cohortes.length && datos.vista !== "EGRESADOS") {
-      seccion("5. Cohortes de ingreso: titulados vs. egresados");
+      seccion("Resumen de titulados por gestión");
       tabla(
-        ["Cohorte", "Titulados", "Egresados", "Total", "% titulación"],
-        [90, 70, 70, 60, ANCHO - 290],
-        datos.cohortes.map((c) => [
-          c.cohorte,
-          String(c.titulados),
-          String(c.egresados),
-          String(c.total),
-          c.total > 0 ? `${((c.titulados / c.total) * 100).toFixed(1)} %` : "—",
-        ])
+        ["Año Titulación", "Titulados", "Empleados", "En Estadística", "% Empleabilidad"],
+        [95, 75, 80, 90, ANCHO - 340],
+        datos.cohortes.map((c) => {
+          const emp = c.empleados ?? 0;
+          const est = c.enEstadistica ?? 0;
+          const pctEmp = c.titulados > 0 ? `${((emp / c.titulados) * 100).toFixed(1)} %` : "—";
+          return [
+            c.cohorte,
+            String(c.titulados),
+            String(emp),
+            String(est),
+            pctEmp,
+          ];
+        })
       );
     }
 
-    // ── 6. Modalidades y motivos ──────────────────────────────────────────────
+    // ── Modalidades (Titulados) / Motivos (Egresados) ─────────────────────────
     if (datos.modalidades.length && datos.vista !== "EGRESADOS") {
-      seccion("6. Modalidades de titulación");
+      seccion("Modalidades de titulación");
       const total = datos.modalidades.reduce((a, m) => a + m.total, 0) || 1;
       tabla(
         ["Modalidad", "Titulados", "%"],
@@ -330,9 +413,9 @@ export function generarReportePdf(datos: DatosReporte): Promise<Buffer> {
       );
     }
 
-    // ── 7. Detalle de registros ───────────────────────────────────────────────
+    // ── Detalle de registros (si fue solicitado) ──────────────────────────────
     if (datos.personas.length) {
-      seccion("7. Detalle de registros");
+      seccion("Detalle de registros");
       tabla(
         ["N°", "Cédula", "Nombre y apellidos", "Tipo", "Año", "Modalidad / Sector", "Ciudad"],
         [28, 58, ANCHO - 336, 55, 38, 78, 79],
@@ -341,7 +424,7 @@ export function generarReportePdf(datos: DatosReporte): Promise<Buffer> {
           String(p.cedulaIdentidad ?? ""),
           String(p.nombresApellidos ?? ""),
           etiqueta(p.tipo, ETIQUETAS),
-          String(p.anioTitulacion ?? p.anioEgreso ?? "—"),
+          String(p.anioTitulacion ?? "—"),
           String(p.modalidadTitulacion ?? etiqueta(p.sectorTrabajo, ETIQUETAS) ?? "—"),
           String(p.ciudadRegionTrabajo ?? "—"),
         ]),
@@ -362,7 +445,7 @@ export function generarReportePdf(datos: DatosReporte): Promise<Buffer> {
       }
     }
 
-    if ( doc.y > doc.page.height - 130 ) {
+    if (doc.y > doc.page.height - 155) {
       doc.addPage();
     }
 
@@ -377,17 +460,18 @@ export function generarReportePdf(datos: DatosReporte): Promise<Buffer> {
 
     for (let i = rango.start; i <= ultimaPagina; i++) {
       doc.switchToPage(i);
+      const margenInferiorOriginal = doc.page.margins.bottom;
+      doc.page.margins.bottom = 0;
       const yPie = doc.page.height - 34;
 
       if (i === ultimaPagina && datos.firma) {
-        const yFirma = yPie - 64;
+        const yFirma = yPie - 52;
         const xCentro = doc.page.width / 2;
+        const textoFirma = `${datos.firma.cargo} ${datos.firma.nombre}`.trim();
         doc.strokeColor("#0f172a").lineWidth(1);
-        doc.moveTo(xCentro - 110, yFirma).lineTo(xCentro + 110, yFirma).stroke();
-        doc.fillColor("#0f172a").fontSize(9).font("Helvetica-Bold");
-        doc.text(datos.firma.cargo, M, yFirma + 6, { width: ANCHO, align: "center", lineBreak: false });
-        doc.font("Helvetica").fontSize(9);
-        doc.text(datos.firma.nombre, M, yFirma + 20, { width: ANCHO, align: "center", lineBreak: false });
+        doc.moveTo(xCentro - 120, yFirma).lineTo(xCentro + 120, yFirma).stroke();
+        doc.fillColor("#0f172a").fontSize(9.5).font("Helvetica-Bold");
+        doc.text(textoFirma, M, yFirma + 8, { width: ANCHO, align: "center", lineBreak: false });
       }
 
       doc.rect(0, yPie, doc.page.width, 34).fill("#f1f5f9");
@@ -408,6 +492,7 @@ export function generarReportePdf(datos: DatosReporte): Promise<Buffer> {
         align: "right",
         lineBreak: false,
       });
+      doc.page.margins.bottom = margenInferiorOriginal;
     }
 
     doc.end();

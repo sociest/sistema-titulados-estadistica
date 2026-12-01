@@ -2,9 +2,10 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Sun, Moon, LogOut, LogIn, Menu, X, PlayCircle } from "lucide-react";
+import { Sun, Moon, LogOut, LogIn, Menu, X, PlayCircle, ChevronDown } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useCierreSesion } from "@/lib/useCierreSesion";
+import { TUTORIALES_ADMIN, TUTORIALES_KARDEX, type TutorialItem } from "@/lib/tutoriales";
 
 type Palette = "dis1" | "dis2" | "dis3" | "noche1" | "noche2" | "noche3";
 
@@ -12,25 +13,35 @@ export default function Navbar() {
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [palette, setPalette] = useState<Palette>("dis1");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [tutorialKardexAbierto, setTutorialKardexAbierto] = useState(false);
+  const [tutorialMenuAbierto, setTutorialMenuAbierto] = useState(false);
+  const [tutorialActivo, setTutorialActivo] = useState<TutorialItem | null>(null);
   const pathname = usePathname();
   const { user, logout } = useAuth();
   const [salidaAbierta, setSalidaAbierta] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
   const { volverSeguimiento, pedir, overlay } = useCierreSesion();
   const isEstadistica = pathname === "/";
-  const isTitulados = pathname === "/titulados" || pathname.startsWith("/titulados") || pathname.startsWith("/kpis/");
+  const rolUpper = user?.rol?.toUpperCase();
+  const tutorialesDisponibles: TutorialItem[] =
+    rolUpper === "KARDEX"
+      ? TUTORIALES_KARDEX
+      : rolUpper === "ADMIN"
+      ? TUTORIALES_ADMIN
+      : [];
   // Páginas donde se muestra el botón home secundario hacia el inicio del seguimiento
   const isSeguimientoSub = pathname === "/titulados" || pathname === "/login" || pathname === "/admin/dashboard" || pathname.startsWith("/portal/") || pathname.startsWith("/kpis/") || pathname.startsWith("/noticias/") || pathname.startsWith("/kardex/");
 
   useEffect(() => {
-    if (!tutorialKardexAbierto) return;
+    if (!tutorialActivo && !tutorialMenuAbierto) return;
     const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.key === "Escape") setTutorialKardexAbierto(false);
+      if (ev.key === "Escape") {
+        setTutorialActivo(null);
+        setTutorialMenuAbierto(false);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [tutorialKardexAbierto]);
+  }, [tutorialActivo, tutorialMenuAbierto]);
 
   useEffect(() => {
     const savedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
@@ -95,34 +106,21 @@ export default function Navbar() {
     : user?.rol === "TITULADO" ? "Titulado"
     : "Egresado";
 
+  const rolActivo =
+    user?.rol === "admin"
+      ? pathname.startsWith("/admin")
+      : user?.rol === "KARDEX"
+        ? pathname.startsWith("/kardex") || pathname.startsWith("/admin/personas") || pathname.startsWith("/admin/importar")
+        : pathname.startsWith(rutaRol);
+
   const menuItems = [
     // Inicio sale del portal. Con sesión abierta se pide confirmación antes de cerrarla.
     { label: "Inicio", href: "https://estadistica.umsa.bo/", active: false, externo: true },
     { label: "Seguimiento", href: "/titulados", active: pathname === "/titulados" },
     { label: "Indicadores", href: "/kpis/titulados", active: pathname.startsWith("/kpis/") },
     { label: "Noticias", href: "/titulados#noticias", active: false },
-    ...(user ? [{ label: etiquetaRol, href: rutaRol, active: pathname.startsWith(rutaRol), externo: false }] : []),
+    ...(user ? [{ label: etiquetaRol, href: rutaRol, active: rolActivo, externo: false }] : []),
   ];
-
-  const leyendaSeguimiento = !user
-    ? "Volver al inicio del sistema"
-    : user.rol === "admin"
-      ? "Cerrar sesión · Administrador"
-      : user.rol === "TITULADO"
-        ? "Cerrar sesión · Titulado"
-        : user.rol === "EGRESADO"
-          ? "Cerrar sesión · Egresado"
-          : "Cerrar sesión · Kardex";
-
-  const rolLabel = user
-    ? user.rol === "admin"
-      ? "Administrador"
-      : user.rol === "TITULADO"
-        ? "Titulado"
-        : user.rol === "EGRESADO"
-          ? "Egresado"
-          : "Kardex"
-    : "Sistema";
 
   const manejarItem = (e: React.MouseEvent, item: { externo?: boolean }) => {
     if (item.externo && user) {
@@ -182,17 +180,61 @@ export default function Navbar() {
                 </li>
               )
             )}
-            {user?.rol === "KARDEX" && (
-              <li>
+            {tutorialesDisponibles.length > 0 && (
+              <li className="relative">
                 <button
                   type="button"
-                  onClick={() => setTutorialKardexAbierto(true)}
+                  onClick={() => setTutorialMenuAbierto((prev) => !prev)}
                   className="inline-flex items-center gap-1.5 px-2.5 py-2 text-sm xl:text-[15px] font-semibold tracking-wide rounded-lg text-teal-200 hover:text-white hover:bg-white/15 transition whitespace-nowrap"
-                  title="Ver guía en video del rol Kardex"
+                  title="Ver tutoriales en video por caso de uso"
+                  aria-expanded={tutorialMenuAbierto}
+                  aria-haspopup="menu"
                 >
                   <PlayCircle className="w-4 h-4 shrink-0" />
-                  Tutorial
+                  Tutoriales
+                  <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${tutorialMenuAbierto ? "rotate-180" : ""}`} />
                 </button>
+                {tutorialMenuAbierto && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-[115]"
+                      onClick={() => setTutorialMenuAbierto(false)}
+                    />
+                    <div
+                      role="menu"
+                      className="absolute right-0 mt-2 w-80 max-h-[75vh] overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xl z-[120] p-1.5"
+                    >
+                      <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800">
+                        <p className="text-xs font-extrabold uppercase tracking-wider text-teal-700 dark:text-teal-400">
+                          Tutoriales {rolUpper === "KARDEX" ? "Kardex" : "Administrador"}
+                        </p>
+                      </div>
+                      <ul className="py-1 space-y-0.5">
+                        {tutorialesDisponibles.map((tut) => (
+                          <li key={tut.id}>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setTutorialMenuAbierto(false);
+                                setTutorialActivo(tut);
+                              }}
+                              className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-start gap-2.5"
+                            >
+                              <PlayCircle className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0 mt-0.5" />
+                              <span className="min-w-0">
+                                <span className="block text-xs font-bold leading-snug">{tut.titulo}</span>
+                                <span className="block text-[11px] text-slate-500 dark:text-slate-400 leading-tight mt-0.5">
+                                  {tut.descripcion}
+                                </span>
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </>
+                )}
               </li>
             )}
           </ul>
@@ -254,19 +296,27 @@ export default function Navbar() {
                 </li>
               )
             )}
-            {user?.rol === "KARDEX" && (
-              <li>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setTutorialKardexAbierto(true);
-                  }}
-                  className="w-full text-left flex items-center gap-2 px-3 py-3 rounded-xl text-[17px] font-semibold text-teal-200 hover:bg-white/10 transition"
-                >
-                  <PlayCircle className="w-5 h-5 shrink-0" />
-                  Tutorial Kardex
-                </button>
+            {tutorialesDisponibles.length > 0 && (
+              <li className="pt-2 mt-2 border-t border-white/10">
+                <p className="px-3 py-1.5 text-xs font-extrabold uppercase tracking-wider text-teal-200/90">
+                  Tutoriales {rolUpper === "KARDEX" ? "Kardex" : "Administrador"}
+                </p>
+                <div className="space-y-0.5">
+                  {tutorialesDisponibles.map((tut) => (
+                    <button
+                      key={tut.id}
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setTutorialActivo(tut);
+                      }}
+                      className="w-full text-left flex items-center gap-2 px-3 py-2.5 rounded-xl text-[15px] font-semibold text-teal-200 hover:bg-white/10 transition"
+                    >
+                      <PlayCircle className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{tut.titulo}</span>
+                    </button>
+                  ))}
+                </div>
               </li>
             )}
             {/* Con sesión activa tampoco hay salida en el menú desplegable. */}
@@ -303,12 +353,12 @@ export default function Navbar() {
           </div>
         </div>
       )}
-      {tutorialKardexAbierto && user?.rol === "KARDEX" && (
+      {tutorialActivo && tutorialesDisponibles.length > 0 && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-labelledby="titulo-tutorial-kardex"
-          onClick={() => setTutorialKardexAbierto(false)}
+          aria-labelledby="titulo-tutorial-activo"
+          onClick={() => setTutorialActivo(null)}
           className="fixed inset-0 z-[140] flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
         >
           <div
@@ -316,18 +366,18 @@ export default function Navbar() {
             className="w-full max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
           >
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <PlayCircle className="h-5 w-5 text-teal-700 dark:text-teal-400" />
+              <div className="flex items-center gap-2 min-w-0">
+                <PlayCircle className="h-5 w-5 text-teal-700 dark:text-teal-400 shrink-0" />
                 <h2
-                  id="titulo-tutorial-kardex"
-                  className="text-sm font-bold text-slate-900 dark:text-white"
+                  id="titulo-tutorial-activo"
+                  className="text-sm font-bold text-slate-900 dark:text-white truncate"
                 >
-                  Guía operativa del rol Kardex
+                  {tutorialActivo.titulo}
                 </h2>
               </div>
               <button
                 type="button"
-                onClick={() => setTutorialKardexAbierto(false)}
+                onClick={() => setTutorialActivo(null)}
                 aria-label="Cerrar guía"
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
               >
@@ -336,7 +386,8 @@ export default function Navbar() {
             </div>
             <div className="bg-black p-2 sm:p-3">
               <video
-                src="/videos/tutorial-kardex.mp4"
+                key={tutorialActivo.archivo}
+                src={tutorialActivo.archivo}
                 controls
                 autoPlay
                 playsInline

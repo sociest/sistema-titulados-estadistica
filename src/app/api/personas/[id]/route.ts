@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
-import { personas, auditLog } from "@/db/schema";
-import { eq, sql } from "drizzle-orm";
+import { personas } from "@/db/schema";
+import { eq } from "drizzle-orm";
 import { exigirAdminOKardex, errorInterno, leerSesionVigente, verificarCsrf } from "@/lib/guards";
 import { registrarAuditoria } from "@/lib/auditoria";
 import { revocarSesionesDePersona } from "@/lib/sesiones";
 import { invalidarCacheDashboard } from "@/lib/cacheDashboard";
+import { eliminarPersonasConArchivos } from "@/lib/personasBorrado";
 
 export const dynamic = "force-dynamic";
 
@@ -174,13 +175,6 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
       return NextResponse.json({ ok: true, reactivado: true, persona: reactivada });
     }
 
-    if (!persona.activo) {
-      return NextResponse.json(
-        { error: "El registro ya se encuentra dado de baja" },
-        { status: 409 }
-      );
-    }
-
     if (!motivo || motivo.length < 3) {
       return NextResponse.json(
         { error: "Debe indicar el motivo de la baja (mínimo 3 caracteres)" },
@@ -188,63 +182,25 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
       );
     }
 
-    const definitivo = sp.get("definitivo") === "1";
-
-    // Para proteger la evidencia de acreditación, el borrado físico exige que el
-    // administrador lo pida explícitamente con ?definitivo=1, y aun así se conserva
-    // la traza en `audit_log`.
-    if (definitivo) {
-      const usos = await db.select({ n: sql<number>`count(*)::int` }).from(auditLog).where(eq(auditLog.entidadId, n));
-      await db.delete(personas).where(eq(personas.id, n));
-      invalidarCacheDashboard();
-
-      await registrarAuditoria({
-        accion: "eliminar",
-        entidad: "personas",
-        entidadId: n,
-        idUsuario: sesion?.sub ?? null,
-        detalles: `BORRADO FÍSICO de ${persona.nombresApellidos} (CI ${persona.cedulaIdentidad})${motivo ? ` · motivo: ${motivo}` : ""}. Registros de auditoría previos: ${usos[0]?.n ?? 0}`,
-        datosAnteriores: persona,
-        req,
-      });
-
-      return NextResponse.json({ ok: true, eliminado: "definitivo" });
-    }
-
-    // Baja lógica: la fila se conserva, deja de contar en los listados y queda el rastro.
-    // `eliminadoPor` guarda el id del administrador solo si el id es realmente el de un
-    // usuario: `usuarios` y `personas` son tablas distintas con ids que se solapan, y
-    // escribir un id de persona en la FK de usuarios rompería la baja.
     const idAdmin = sesion?.rol === "admin" || sesion?.rol === "KARDEX" ? sesion.sub : null;
-    const [actualizada] = await db
-      .update(personas)
-      .set({
-        activo: false,
-        eliminadoEn: new Date(),
-        eliminadoPor: idAdmin,
-        motivoBaja: motivo,
-        actualizadoEn: new Date(),
-      })
-      .where(eq(personas.id, n))
-      .returning();
-    invalidarCacheDashboard();
 
-    // Sus sesiones abiertas se cierran también: una baja que dejara al titular dentro
-    // del sistema no sería una baja.
-    await revocarSesionesDePersona(persona.id, "Baja lógica del registro");
+    await revocarSesionesDePersona(persona.id, "Eliminación del registro");
+
+    await eliminarPersonasConArchivos([n], [persona.cedulaIdentidad]);
+    invalidarCacheDashboard();
 
     await registrarAuditoria({
       accion: "eliminar",
       entidad: "personas",
       entidadId: n,
       idUsuario: idAdmin,
-      detalles: `Baja lógica de ${persona.nombresApellidos} (CI ${persona.cedulaIdentidad})${motivo ? ` · motivo: ${motivo}` : ""}`,
-      datosAnteriores: { activo: true },
-      datosNuevos: { activo: false, eliminadoEn: actualizada?.eliminadoEn, motivoBaja: motivo },
+      detalles: `Eliminación de ${persona.nombresApellidos} (CI ${persona.cedulaIdentidad}) · motivo: ${motivo}`,
+      datosAnteriores: persona,
+      datosNuevos: { eliminado: true, motivo },
       req,
     });
 
-    return NextResponse.json({ ok: true, eliminado: "logico", persona: actualizada });
+    return NextResponse.json({ ok: true, eliminado: "definitivo" });
   } catch (e) {
     return errorInterno(e, "api/personas/[id] DELETE");
   }

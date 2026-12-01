@@ -24,6 +24,7 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import GraficoSector from "@/components/GraficoSector";
+import InfoTooltip from "@/components/InfoTooltip";
 import { useTemaOscuro } from "@/lib/useTemaOscuro";
 import { estilosEjes, estilosTooltip } from "@/lib/graficoTema";
 import { SUBTITULO_SECTOR } from "@/lib/sectores";
@@ -54,7 +55,15 @@ interface Data {
   seriesGeoEgresados: Array<{ ciudad: string; total: number }>;
   seriesModalidades: Array<{ modalidad: string; total: number }>;
   seriesMotivosNoTitulacion: Array<{ motivo: string; total: number }>;
-  tablaCohortes: Array<{ cohorte: string; titulados: number; egresados: number; total: number }>;
+  seriesIntencionEgresados?: Array<{ categoria: string; cantidad: number }>;
+  tablaCohortes: Array<{
+    cohorte: string;
+    titulados: number;
+    egresados?: number;
+    total: number;
+    empleados?: number;
+    enEstadistica?: number;
+  }>;
   privacidad?: { modelo: string; umbralK: null };
 }
 
@@ -77,10 +86,16 @@ export default function PublicDashboard({ vista: vistaFija }: { vista?: "TITULAD
   }, [vistaFija]);
 
   useEffect(() => {
-    fetch("/api/dashboard")
+    const controller = new AbortController();
+    fetch("/api/dashboard", { signal: controller.signal })
       .then((r) => r.json())
-      .then(setData)
-      .catch(() => {});
+      .then((json) => {
+        if (!controller.signal.aborted) setData(json);
+      })
+      .catch((err) => {
+        if ((err as { name?: string })?.name === "AbortError") return;
+      });
+    return () => controller.abort();
   }, []);
 
   if (!data) {
@@ -148,10 +163,15 @@ export default function PublicDashboard({ vista: vistaFija }: { vista?: "TITULAD
 
       {vista === "TITULADOS" ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 relative overflow-hidden hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 relative hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition">
             <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-blue-900 dark:text-blue-400">
-                1. TOTAL TITULADOS
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-blue-900 dark:text-blue-400">
+                1. NRO TITULADOS REGISTRADOS
+                <InfoTooltip
+                  align="left"
+                  side="bottom"
+                  content="Titulados registrados en el sistema."
+                />
               </span>
               <div className="p-2 shrink-0 bg-blue-50 dark:bg-blue-950/70 text-blue-800 dark:text-blue-300 rounded-xl">
                 <GraduationCap className="w-5 h-5" />
@@ -161,15 +181,19 @@ export default function PublicDashboard({ vista: vistaFija }: { vista?: "TITULAD
               {data.kpisTitulados.totalTitulados}
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-              Registros formales en Kardex
+              Titulados registrados en el sistema
             </p>
-            <div className="absolute bottom-0 left-0 right-0 h-1 bg-blue-900 dark:bg-blue-500" />
+            <div className="absolute bottom-0 left-0 right-0 h-1 rounded-b-2xl bg-blue-900 dark:bg-blue-500" />
           </div>
 
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 relative overflow-hidden hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 relative hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition">
             <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-400">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-400">
                 2. EMPLEABILIDAD
+                <InfoTooltip
+                  side="bottom"
+                  content="Porcentaje de titulados empleados o independientes."
+                />
               </span>
               <div className="p-2 shrink-0 bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 rounded-xl">
                 <TrendingUp className="w-5 h-5" />
@@ -179,15 +203,19 @@ export default function PublicDashboard({ vista: vistaFija }: { vista?: "TITULAD
               {data.kpisTitulados.tasaEmpleabilidadTitulados.toFixed(1)}%
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-              Empleados o independientes
+              Porcentaje de titulados empleados o independientes
             </p>
-            <div className="absolute bottom-0 left-0 right-0 h-1 bg-emerald-600" />
+            <div className="absolute bottom-0 left-0 right-0 h-1 rounded-b-2xl bg-emerald-600" />
           </div>
 
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 relative overflow-hidden hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 relative hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition">
             <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-400">
-                3. EGRESO → TÍTULO
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-400">
+                3. TIEMPO PROMEDIO: EGRESO → TITULACIÓN
+                <InfoTooltip
+                  side="bottom"
+                  content="Meses transcurridos en promedio desde completar el egreso hasta la titulación."
+                />
               </span>
               <div className="p-2 shrink-0 bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 rounded-xl">
                 <Clock className="w-5 h-5" />
@@ -198,15 +226,19 @@ export default function PublicDashboard({ vista: vistaFija }: { vista?: "TITULAD
               <span className="text-sm font-normal ml-1">m</span>
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-              Meses promedio para titularse
+              Meses transcurridos en promedio desde completar el egreso hasta la titulación.
             </p>
-            <div className="absolute bottom-0 left-0 right-0 h-1 bg-amber-600" />
+            <div className="absolute bottom-0 left-0 right-0 h-1 rounded-b-2xl bg-amber-600" />
           </div>
 
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 relative overflow-hidden hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 relative hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition">
             <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-purple-800 dark:text-purple-400">
-                4. INSERCIÓN
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-purple-800 dark:text-purple-400">
+                4. INSERCIÓN LABORAL: TIEMPO HASTA 1ER EMPLEO
+                <InfoTooltip
+                  side="bottom"
+                  content="Meses transcurridos en promedio hasta conseguir el primer empleo."
+                />
               </span>
               <div className="p-2 shrink-0 bg-purple-50 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300 rounded-xl">
                 <Briefcase className="w-5 h-5" />
@@ -217,15 +249,20 @@ export default function PublicDashboard({ vista: vistaFija }: { vista?: "TITULAD
               <span className="text-sm font-normal ml-1">m</span>
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-              Meses hasta 1er empleo
+              Meses transcurridos en promedio hasta conseguir el primer empleo.
             </p>
-            <div className="absolute bottom-0 left-0 right-0 h-1 bg-purple-600" />
+            <div className="absolute bottom-0 left-0 right-0 h-1 rounded-b-2xl bg-purple-600" />
           </div>
 
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 relative overflow-hidden hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 relative hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition">
             <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-800 dark:text-indigo-400">
-                5. ÁREA ESTADÍSTICA
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-indigo-800 dark:text-indigo-400">
+                5. ÁREA ESTADÍSTICA: EMPLEO EN ÁREA AFÍN
+                <InfoTooltip
+                  align="right"
+                  side="bottom"
+                  content="Porcentaje de titulados empleados en un área relacionada con su carrera."
+                />
               </span>
               <div className="p-2 shrink-0 bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 rounded-xl">
                 <CheckCircle2 className="w-5 h-5" />
@@ -235,17 +272,22 @@ export default function PublicDashboard({ vista: vistaFija }: { vista?: "TITULAD
               {data.kpisTitulados.porcentajeEmpleoEstadistica.toFixed(1)}%
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-              Empleados en área afín
+              Porcentaje de titulados empleados en un área relacionada con su carrera.
             </p>
-            <div className="absolute bottom-0 left-0 right-0 h-1 bg-indigo-600" />
+            <div className="absolute bottom-0 left-0 right-0 h-1 rounded-b-2xl bg-indigo-600" />
           </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 relative overflow-hidden hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 relative hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition">
             <div className="flex items-center justify-between gap-2 mb-3">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-amber-900 dark:text-amber-400">
-                1. TOTAL EGRESADOS REGISTRADOS
+              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-900 dark:text-amber-400">
+                1. NRO EGRESADOS REGISTRADOS
+                <InfoTooltip
+                  align="left"
+                  side="bottom"
+                  content="Estudiantes registrados que concluyeron el plan de estudios."
+                />
               </span>
               <div className="p-2.5 shrink-0 bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 rounded-xl">
                 <BookOpen className="w-5 h-5" />
@@ -255,15 +297,19 @@ export default function PublicDashboard({ vista: vistaFija }: { vista?: "TITULAD
               {data.kpisEgresados.totalEgresados}
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">
-              Plan de estudios concluido
+              Estudiantes registrados que concluyeron el plan de estudios.
             </p>
-            <div className="absolute bottom-0 left-0 right-0 h-1.5 bg-amber-600" />
+            <div className="absolute bottom-0 left-0 right-0 h-1.5 rounded-b-2xl bg-amber-600" />
           </div>
 
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 relative overflow-hidden hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 relative hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition">
             <div className="flex items-center justify-between gap-2 mb-3">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-400">
-                2. TASA DE EMPLEABILIDAD (EGRESADOS)
+              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-400">
+                2. EMPLEABILIDAD: TASA EN EGRESADOS
+                <InfoTooltip
+                  side="bottom"
+                  content="Porcentaje de egresados con empleo activo en cualquier área."
+                />
               </span>
               <div className="p-2.5 shrink-0 bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 rounded-xl">
                 <TrendingUp className="w-5 h-5" />
@@ -273,15 +319,20 @@ export default function PublicDashboard({ vista: vistaFija }: { vista?: "TITULAD
               {data.kpisEgresados.tasaEmpleabilidadEgresados.toFixed(1)}%
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">
-              Egresados con empleo en cualquier área
+              Porcentaje de egresados con empleo activo en cualquier área.
             </p>
-            <div className="absolute bottom-0 left-0 right-0 h-1.5 bg-emerald-600" />
+            <div className="absolute bottom-0 left-0 right-0 h-1.5 rounded-b-2xl bg-emerald-600" />
           </div>
 
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 relative overflow-hidden hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 relative hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition">
             <div className="flex items-center justify-between gap-2 mb-3">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-purple-800 dark:text-purple-400">
-                3. TIEMPO PROMEDIO DE INSERCIÓN
+              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-purple-800 dark:text-purple-400">
+                3. INSERCIÓN: TIEMPO PROMEDIO HASTA EL 1ER EMPLEO
+                <InfoTooltip
+                  align="right"
+                  side="bottom"
+                  content="Meses transcurridos en promedio desde el egreso hasta conseguir empleo."
+                />
               </span>
               <div className="p-2.5 shrink-0 bg-purple-50 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300 rounded-xl">
                 <Briefcase className="w-5 h-5" />
@@ -292,56 +343,58 @@ export default function PublicDashboard({ vista: vistaFija }: { vista?: "TITULAD
               <span className="text-base font-normal ml-1">meses</span>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">
-              Meses transcurridos hasta conseguir empleo
+              Meses transcurridos en promedio desde el egreso hasta conseguir empleo.
             </p>
-            <div className="absolute bottom-0 left-0 right-0 h-1.5 bg-purple-600" />
+            <div className="absolute bottom-0 left-0 right-0 h-1.5 rounded-b-2xl bg-purple-600" />
           </div>
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition">
-          <h2 className="text-base font-bold flex items-center gap-2 text-slate-900 dark:text-white">
-            <BarChart3 className="w-5 h-5 text-blue-800 dark:text-blue-400 shrink-0" />
-            {vista === "TITULADOS" ? "Titulados por Gestión / Año" : "Egresados por Gestión"}
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Distribución cronológica de graduados
-          </p>
-          <div className="h-64 mt-2">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.seriesPorAnio} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={ejes.rejilla} strokeOpacity={oscuro ? 0.35 : 0.25} />
-                <XAxis dataKey="anio" stroke={ejes.eje} tick={{ fill: ejes.textoEje, fontSize: 12 }} />
-                <YAxis stroke={ejes.eje} tick={{ fill: ejes.textoEje, fontSize: 12 }} allowDecimals={false} />
-                <Tooltip {...estilosTooltip(oscuro, 15)} />
-                <Legend wrapperStyle={{ color: ejes.textoEje }} />
-                {vista === "TITULADOS" ? (
+      <div className={`grid grid-cols-1 ${vista === "TITULADOS" ? "lg:grid-cols-2" : ""} gap-6`}>
+        {vista === "TITULADOS" && (
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-bold flex items-center gap-2 text-slate-900 dark:text-white">
+                <BarChart3 className="w-5 h-5 text-blue-800 dark:text-blue-400 shrink-0" />
+                Titulados por Gestión
+              </h2>
+              <InfoTooltip
+                align="right"
+                content="Cantidad de profesionales titulados agrupados por año de titulación registrado en Kardex."
+              />
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Distribución por año de titulación
+            </p>
+            <div className="h-64 mt-2">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data.seriesPorAnio} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={ejes.rejilla} strokeOpacity={oscuro ? 0.35 : 0.25} />
+                  <XAxis dataKey="anio" stroke={ejes.eje} tick={{ fill: ejes.textoEje, fontSize: 12 }} />
+                  <YAxis stroke={ejes.eje} tick={{ fill: ejes.textoEje, fontSize: 12 }} allowDecimals={false} />
+                  <Tooltip {...estilosTooltip(oscuro, 15)} />
+                  <Legend wrapperStyle={{ color: ejes.textoEje }} />
                   <Bar
                     dataKey="titulados"
                     name="Titulados"
                     fill={oscuro ? "#3b82f6" : "#1e3a8a"}
                     radius={[4, 4, 0, 0]}
                   />
-                ) : (
-                  <Bar
-                    dataKey="egresados"
-                    name="Egresados"
-                    fill={oscuro ? "#f59e0b" : "#d97706"}
-                    radius={[4, 4, 0, 0]}
-                  />
-                )}
-              </BarChart>
-            </ResponsiveContainer>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition">
-          <h2 className="text-base font-bold flex items-center gap-2 text-slate-900 dark:text-white">
-            <PieIcon className="w-5 h-5 text-emerald-700 dark:text-emerald-400 shrink-0" />
-            Distribución por Sector Laboral ({vista})
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">{SUBTITULO_SECTOR}</p>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold flex items-center gap-2 text-slate-900 dark:text-white">
+              <PieIcon className="w-5 h-5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+              Distribución por Sector Laboral ({vista === "TITULADOS" ? "Titulados" : "Egresados"})
+            </h2>
+            <InfoTooltip align="right" content="Proporción agregada por sector económico donde desempeñan sus funciones." />
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{SUBTITULO_SECTOR}</p>
           <GraficoSector
             series={vista === "TITULADOS" ? data.seriesSectorTitulados : data.seriesSectorEgresados}
             etiqueta={vista === "TITULADOS" ? "Titulados" : "Egresados"}

@@ -92,6 +92,13 @@
       "when": 1795605600000,
       "tag": "0012_modalidad_mayusculas_excelencia",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795655000000,
+      "tag": "0013_eliminar_campos_ingreso_egreso",
+      "breakpoints": true
     }
   ]
 }

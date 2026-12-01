@@ -12,7 +12,7 @@ RESP=$(curl -s -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
   -H "Content-Type: application/json" \
   -H "Origin: $BASE" \
   -w "\nHTTP:%{http_code}" \
-  --data-raw '{"ci":"adm@gen.bo","password":"adm","turnstileToken":""}')
+  --data-raw '{"ci":"admin@gen.bo","password":"admin123","turnstileToken":""}')
 echo "POST /api/auth/login (admin) => $RESP"
 
 echo ""
@@ -79,9 +79,9 @@ echo "GET /api/kardex/solicitudes (kardex) => $RESP"
 echo ""
 echo "--- J. KARDEX INTENTA ACCEDER A ADMIN (debe ser 403) ---"
 RESP=$(curl -s -b /tmp/sistitulados_kardex_cookies.txt \
-  "$BASE/api/personas" \
+  "$BASE/api/usuarios" \
   -w "\nHTTP:%{http_code}" | head -c 200)
-echo "GET /api/personas (kardex, debe ser 403) => $RESP"
+echo "GET /api/usuarios (kardex, debe ser 403) => $RESP"
 
 echo ""
 echo "--- K. EXPORTAR CSV (admin) ---"
@@ -89,7 +89,7 @@ rm -f /tmp/sistitulados_admin2_cookies.txt
 curl -s -c /tmp/sistitulados_admin2_cookies.txt -b /tmp/sistitulados_admin2_cookies.txt \
   -X POST "$BASE/api/auth/login" \
   -H "Content-Type: application/json" -H "Origin: $BASE" \
-  --data-raw '{"ci":"adm@gen.bo","password":"adm","turnstileToken":""}' > /dev/null
+  --data-raw '{"ci":"admin@gen.bo","password":"admin123","turnstileToken":""}' > /dev/null
 RESP=$(curl -s -b /tmp/sistitulados_admin2_cookies.txt \
   "$BASE/api/exportar" \
   -w "\nHTTP:%{http_code}" | head -c 200)

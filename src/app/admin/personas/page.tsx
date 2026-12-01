@@ -1,16 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft, Search, Plus, Pencil, Trash2, X, Loader2, CheckCircle2,
   AlertTriangle, Users, GraduationCap, BookOpen, Upload, ShieldAlert, RefreshCw,
-  FileSpreadsheet, Download,
+  FileSpreadsheet, Download, ArrowUpDown, ArrowUp, ArrowDown,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ExportModal from "@/components/ExportModal";
 import KardexNav from "@/components/KardexNav";
+import InfoTooltip from "@/components/InfoTooltip";
 import { camposFaltantesPersona, MODALIDADES_OFICIALES } from "@/lib/normalizacion";
 
 /**
@@ -34,9 +35,6 @@ interface Persona {
   nombresApellidos: string;
   cedulaIdentidad: string;
   genero: "MASCULINO" | "FEMENINO" | "PREFIERO_NO_DECIR";
-  semestreIngreso: string | null;
-  semestreEgreso: string | null;
-  anioEgreso: number | null;
   anioTitulacion: number | null;
   modalidadTitulacion: string | null;
   areaEspecializacion: string | null;
@@ -53,6 +51,7 @@ interface Persona {
   sectorTrabajoOtro: string | null;
   ocupacionCargo: string | null;
   trabajaEnEstadistica: boolean;
+  tiempoEgresoTitulacionMeses: number | null;
   tiempoInsercionLaboralMeses: number | null;
   observaciones: string | null;
   creadoEn: string;
@@ -76,25 +75,6 @@ const txt = (f: FormState, k: string): string => {
   return v ?? "";
 };
 
-/**
- * Marca visual de los campos de Kardex ("K").
- *
- * Según la especificación, son datos formales que carga la carrera y que el titular o
- * egresado NO puede editar. El administrador sí puede corregirlos (por ejemplo, una
- * errata de Kardex), salvo la cédula, que se congela porque es la llave única del
- * registro. La etiqueta solo informa: el bloqueo real está en el servidor.
- */
-function EtiquetaKardex() {
-  return (
-    <span
-      className="ml-1 inline-flex items-center align-middle text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded"
-      title="Dato de Kardex: solo el administrador de la carrera puede editarlo"
-    >
-      K
-    </span>
-  );
-}
-
 /** Resultado del chequeo en vivo de disponibilidad de la cédula. */
 type EstadoCi = { estado: "idle" | "checking" | "libre" | "ocupada"; texto: string; color: string };
 
@@ -103,9 +83,6 @@ const FORM_VACIO: FormState = {
   nombresApellidos: "",
   cedulaIdentidad: "",
   genero: "",
-  semestreIngreso: "",
-  semestreEgreso: "",
-  anioEgreso: "",
   anioTitulacion: "",
   modalidadTitulacion: "",
   areaEspecializacion: "",
@@ -121,13 +98,25 @@ const FORM_VACIO: FormState = {
   sectorTrabajoOtro: "",
   ocupacionCargo: "",
   trabajaEnEstadistica: false,
+  tiempoEgresoTitulacionMeses: "",
   tiempoInsercionLaboralMeses: "",
   observaciones: "",
 };
 
-const ETIQUETA_GENERO: Record<string, string> = {
-  MASCULINO: "M", FEMENINO: "F", PREFIERO_NO_DECIR: "?",
-};
+/** Devuelve la inicial del apellido paterno (formato: Nombres ApPaterno ApMaterno). */
+function inicialApellidoPaterno(nombresApellidos: string): string {
+  const tokens = nombresApellidos.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return "?";
+  const apPaterno =
+    tokens.length >= 3
+      ? tokens[tokens.length - 2]!
+      : tokens.length === 2
+        ? tokens[1]!
+        : tokens[0]!;
+  return apPaterno.charAt(0).toUpperCase() || "?";
+}
+
+type ColumnaOrden = "default" | "persona" | "tipo" | "titulacion" | "laboral";
 const ETIQUETA_ESTADO: Record<string, string> = {
   EMPLEADO: "Empleado", DESEMPLEADO: "Desempleado", INDEPENDIENTE: "Independiente",
 };
@@ -149,8 +138,8 @@ export default function AdminPersonasPage() {
   const [sector, setSector] = useState("TODOS");
   const [estado, setEstado] = useState("TODOS");
   const [soloIncompletos, setSoloIncompletos] = useState(false);
-  const [pagina, setPagina] = useState(1);
-  const [perPage] = useState(25);
+  const [orden, setOrden] = useState<ColumnaOrden>("default");
+  const [dir, setDir] = useState<"asc" | "desc">("asc");
 
   // Modal y selección múltiple
   const [modal, setModal] = useState<"cerrado" | "nuevo" | "editar" | "borrar">("cerrado");
@@ -215,7 +204,13 @@ export default function AdminPersonasPage() {
     }
   };
 
+  const abortRef = useRef<AbortController | null>(null);
+  const qPrevioRef = useRef(q);
+
   const cargar = useCallback(async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setCargando(true);
     setError("");
     try {
@@ -225,26 +220,51 @@ export default function AdminPersonasPage() {
       if (sector !== "TODOS") p.set("sector", sector);
       if (estado !== "TODOS") p.set("estado", estado);
       if (soloIncompletos) p.set("soloIncompletos", "true");
-      p.set("page", String(pagina));
-      p.set("perPage", String(perPage));
+      if (orden !== "default") {
+        p.set("orden", orden);
+        p.set("dir", dir);
+      }
+      p.set("page", "1");
+      p.set("perPage", "200");
 
-      const res = await fetch(`/api/personas?${p.toString()}`);
+      const res = await fetch(`/api/personas?${p.toString()}`, { signal: controller.signal });
       if (res.status === 401) { setError("Su sesión expiró. Vuelva a iniciar sesión."); setDatos(null); return; }
-      const j = await res.json();
-      if (!res.ok) throw new Error(j.error || "Error al cargar");
-      setDatos(j);
-      setSeleccionados([]);
-    } catch (e: any) {
-      setError(e.message);
-    } finally {
-      setCargando(false);
-    }
-  }, [q, tipo, sector, estado, soloIncompletos, pagina, perPage]);
+      const primero = (await res.json()) as RespuestaListado & { error?: string };
+      if (!res.ok) throw new Error(primero.error || "Error al cargar");
 
-  // Búsqueda con rebote para no pegarle a la base en cada tecla.
+      const todasLasFilas: Persona[] = [...primero.filas];
+      for (let pag = 2; pag <= primero.paginas; pag++) {
+        if (controller.signal.aborted) return;
+        p.set("page", String(pag));
+        const resPag = await fetch(`/api/personas?${p.toString()}`, { signal: controller.signal });
+        if (!resPag.ok) break;
+        const jsonPag = (await resPag.json()) as RespuestaListado;
+        todasLasFilas.push(...jsonPag.filas);
+      }
+
+      if (!controller.signal.aborted) {
+        setDatos({ ...primero, filas: todasLasFilas });
+        setSeleccionados([]);
+      }
+    } catch (e: unknown) {
+      if ((e as { name?: string })?.name === "AbortError") return;
+      setError(e instanceof Error ? e.message : "Error al cargar");
+    } finally {
+      if (!controller.signal.aborted) setCargando(false);
+    }
+  }, [q, tipo, sector, estado, soloIncompletos, orden, dir]);
+
+  // Debounce de 300 ms solo cuando cambia la búsqueda por texto; filtros/página cargan inmediato.
   useEffect(() => {
-    const t = setTimeout(cargar, q ? 350 : 0);
-    return () => clearTimeout(t);
+    const cambioBusqueda = qPrevioRef.current !== q;
+    qPrevioRef.current = q;
+    const t = setTimeout(() => {
+      void cargar();
+    }, cambioBusqueda && q ? 300 : 0);
+    return () => {
+      clearTimeout(t);
+      abortRef.current?.abort();
+    };
   }, [cargar, q]);
 
   const set = (k: string, v: string | boolean) => {
@@ -281,7 +301,7 @@ export default function AdminPersonasPage() {
     }
     setEstadoCi({ estado: "checking", texto: "Comprobando…", color: "text-slate-400" });
     try {
-      const res = await fetch(`/api/personas?ci=${encodeURIComponent(ci)}`);
+      const res = await fetch(`/api/personas?ci=${encodeURIComponent(ci)}&soloActivos=1`);
       if (res.status === 200) {
         const j = await res.json();
         setEstadoCi({
@@ -315,9 +335,6 @@ export default function AdminPersonasPage() {
       nombresApellidos: p.nombresApellidos,
       cedulaIdentidad: p.cedulaIdentidad,
       genero: p.genero === "PREFIERO_NO_DECIR" ? "" : p.genero,
-      semestreIngreso: p.semestreIngreso ?? "",
-      semestreEgreso: p.semestreEgreso ?? "",
-      anioEgreso: p.anioEgreso != null ? String(p.anioEgreso) : "",
       anioTitulacion: p.anioTitulacion != null ? String(p.anioTitulacion) : "",
       modalidadTitulacion: p.modalidadTitulacion ?? "",
       areaEspecializacion: p.areaEspecializacion ?? "",
@@ -333,6 +350,7 @@ export default function AdminPersonasPage() {
       sectorTrabajoOtro: p.sectorTrabajoOtro ?? "",
       ocupacionCargo: p.ocupacionCargo ?? "",
       trabajaEnEstadistica: p.trabajaEnEstadistica,
+      tiempoEgresoTitulacionMeses: p.tiempoEgresoTitulacionMeses != null ? String(p.tiempoEgresoTitulacionMeses) : "",
       tiempoInsercionLaboralMeses: p.tiempoInsercionLaboralMeses != null ? String(p.tiempoInsercionLaboralMeses) : "",
       observaciones: p.observaciones ?? "",
     });
@@ -404,7 +422,7 @@ export default function AdminPersonasPage() {
   const eliminar = async () => {
     const motivo = motivoBaja.trim();
     if (motivo.length < 3) {
-      setMsg({ tipo: "error", texto: "Debe ingresar el motivo de la baja (mínimo 3 caracteres)." });
+      setMsg({ tipo: "error", texto: "Debe ingresar el motivo de eliminación (mínimo 3 caracteres)." });
       return;
     }
 
@@ -419,11 +437,11 @@ export default function AdminPersonasPage() {
           body: JSON.stringify({ ids: seleccionados, motivo }),
         });
         const j = await res.json();
-        if (!res.ok) throw new Error(j.error || "No se pudo dar de baja los registros");
+        if (!res.ok) throw new Error(j.error || "No se pudieron eliminar los registros");
         setSeleccionados([]);
         setModal("cerrado");
         setAvisoAlta(
-          `Se dieron de baja ${j.eliminados ?? seleccionados.length} registro(s). Motivo: "${motivo}".`
+          `Se eliminaron ${j.eliminados ?? seleccionados.length} registro(s). Motivo: "${motivo}".`
         );
         await cargar();
         return;
@@ -435,11 +453,11 @@ export default function AdminPersonasPage() {
         { method: "DELETE" }
       );
       const j = await res.json();
-      if (!res.ok) throw new Error(j.error || "No se pudo dar de baja");
+      if (!res.ok) throw new Error(j.error || "No se pudo eliminar");
       setSeleccionados((prev) => prev.filter((id) => id !== editando.id));
       setModal("cerrado");
       setAvisoAlta(
-        `Se dio de baja a ${editando.nombresApellidos} (${editando.cedulaIdentidad}). Motivo: "${motivo}".`
+        `Se eliminó a ${editando.nombresApellidos} (${editando.cedulaIdentidad}). Motivo: "${motivo}".`
       );
       await cargar();
     } catch (e: any) {
@@ -532,11 +550,16 @@ export default function AdminPersonasPage() {
               <ArrowLeft className="w-4 h-4" /> {esKardex ? "Portal Kardex" : "Dashboard"}
             </Link>
             <div>
-              <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+              <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
                 Registro de Titulados y Egresados
+                <InfoTooltip
+                  side="bottom"
+                  title="Padrón institucional"
+                  content="Administre los datos académicos de Kardex y el seguimiento laboral. Los registros con campos faltantes de Kardex se marcan en rojo."
+                />
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Módulo 1 · Ingreso y mantenimiento de datos (Kardex + ficha laboral)
+                Padrón institucional y seguimiento laboral
               </p>
             </div>
           </div>
@@ -546,7 +569,6 @@ export default function AdminPersonasPage() {
               type="button"
               onClick={() => handleExport("excel")}
               className="inline-flex items-center gap-2 px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold shadow-sm transition"
-              title="Generar Excel en memoria RAM"
             >
               <FileSpreadsheet className="w-4 h-4" />
               Excel ({tipo === "TITULADO" ? "Titulados" : tipo === "EGRESADO" ? "Egresados" : "Todos"})
@@ -555,7 +577,6 @@ export default function AdminPersonasPage() {
               type="button"
               onClick={() => handleExport("csv")}
               className="inline-flex items-center gap-2 px-3.5 py-2 bg-slate-700 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-sm transition"
-              title="Generar CSV en memoria RAM"
             >
               <Download className="w-4 h-4" /> CSV
             </button>
@@ -615,20 +636,20 @@ export default function AdminPersonasPage() {
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               value={q}
-              onChange={(e) => { setQ(e.target.value); setPagina(1); }}
+              onChange={(e) => setQ(e.target.value)}
               placeholder="Buscar por nombre o cédula…"
               className="w-full pl-9 pr-3 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
           </div>
 
-          <select value={tipo} onChange={(e) => { setTipo(e.target.value); setPagina(1); }}
+          <select value={tipo} onChange={(e) => setTipo(e.target.value)}
             className="text-xs px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100">
             <option value="TODOS">Todos los tipos</option>
             <option value="TITULADO">Solo titulados</option>
             <option value="EGRESADO">Solo egresados</option>
           </select>
 
-          <select value={sector} onChange={(e) => { setSector(e.target.value); setPagina(1); }}
+          <select value={sector} onChange={(e) => setSector(e.target.value)}
             className="text-xs px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100">
             <option value="TODOS">Todos los sectores</option>
             {Object.entries(ETIQUETA_SECTOR).filter(([k]) => k).map(([k, v]) => (
@@ -636,7 +657,7 @@ export default function AdminPersonasPage() {
             ))}
           </select>
 
-          <select value={estado} onChange={(e) => { setEstado(e.target.value); setPagina(1); }}
+          <select value={estado} onChange={(e) => setEstado(e.target.value)}
             className="text-xs px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100">
             <option value="TODOS">Todos los estados</option>
             <option value="EMPLEADO">Empleado</option>
@@ -648,7 +669,7 @@ export default function AdminPersonasPage() {
             <input
               type="checkbox"
               checked={soloIncompletos}
-              onChange={(e) => { setSoloIncompletos(e.target.checked); setPagina(1); }}
+              onChange={(e) => setSoloIncompletos(e.target.checked)}
               className="w-3.5 h-3.5 rounded border-red-300 text-red-600 focus:ring-red-500"
             />
             Solo datos incompletos
@@ -660,20 +681,21 @@ export default function AdminPersonasPage() {
           </button>
         </div>
 
-        {/* Aviso sobre registros incompletos remarcados en rojo */}
-        <div className="bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900 rounded-xl px-4 py-2.5 text-xs text-red-800 dark:text-red-200 flex items-center justify-between gap-2 flex-wrap">
-          <span className="flex items-center gap-2">
-            <span className="inline-block w-2.5 h-2.5 rounded-full bg-red-500 shrink-0" />
-            <span>
-              Los registros remarcados en <b>color rojo</b> necesitan actualización en sus datos que no se pudieron obtener en su registro.
+        {/* Aviso compacto solo cuando hay registros incompletos */}
+        {(resumen?.incompletos ?? 0) > 0 && (
+          <div className="bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900 rounded-xl px-4 py-2 text-xs text-red-800 dark:text-red-200 flex items-center justify-between gap-2 flex-wrap">
+            <span className="flex items-center gap-2">
+              <span className="inline-block w-2.5 h-2.5 rounded-full bg-red-500 shrink-0" />
+              <span className="font-semibold">
+                {resumen?.incompletos} registro(s) remarcados en rojo requieren completar datos de Kardex.
+              </span>
+              <InfoTooltip
+                align="left"
+                content="Se marcan en rojo cuando falta género o, en Titulados, año o modalidad de titulación."
+              />
             </span>
-          </span>
-          {(resumen?.incompletos ?? 0) > 0 && (
-            <span className="px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-100 font-black">
-              {resumen?.incompletos} por completar
-            </span>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Error */}
         {error && (
@@ -707,33 +729,69 @@ export default function AdminPersonasPage() {
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-black bg-red-700 hover:bg-red-800 text-white shadow-sm transition"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                Dar de baja seleccionados ({seleccionados.length})
+                Eliminar seleccionados ({seleccionados.length})
               </button>
             </div>
           </div>
         )}
 
-        {/* Tabla */}
+        {/* Tabla con desplazamiento vertical (slicer lateral derecho) */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="max-h-[62vh] overflow-y-auto overflow-x-auto tabla-scroll-slicer">
             <table className="w-full text-left text-xs sm:text-sm">
-              <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider">
+              <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800/95 shadow-xs">
+                <tr className="text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
                   <th className="py-3 pl-4 pr-2 w-10">
                     <input
                       type="checkbox"
                       aria-label="Seleccionar todos"
-                      title="Seleccionar todos en esta página"
+                      title="Seleccionar todos los registros filtrados"
                       checked={todosSeleccionados}
                       onChange={toggleTodos}
                       disabled={idsVisibles.length === 0}
                       className="w-4 h-4 rounded border-slate-300 text-blue-900 focus:ring-blue-600 cursor-pointer"
                     />
                   </th>
-                  <th className="py-3 px-4">Persona</th>
-                  <th className="py-3 px-4">Tipo</th>
-                  <th className="py-3 px-4">Titulación / Egreso</th>
-                  <th className="py-3 px-4">Situación laboral</th>
+                  {(
+                    [
+                      ["persona", "Persona"],
+                      ["tipo", "Tipo"],
+                      ["titulacion", "Titulación"],
+                      ["laboral", "Situación laboral"],
+                    ] as const
+                  ).map(([colKey, colLabel]) => {
+                    const activa = orden === colKey;
+                    const Icono = !activa ? ArrowUpDown : dir === "asc" ? ArrowUp : ArrowDown;
+                    return (
+                      <th
+                        key={colKey}
+                        className="py-3 px-4"
+                        aria-sort={activa ? (dir === "asc" ? "ascending" : "descending") : "none"}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (orden !== colKey) {
+                              setOrden(colKey);
+                              setDir("asc");
+                            } else if (dir === "asc") {
+                              setDir("desc");
+                            } else {
+                              setOrden("default");
+                              setDir("asc");
+                            }
+                          }}
+                          className={`inline-flex items-center gap-1.5 font-bold uppercase tracking-wider transition hover:text-blue-900 dark:hover:text-blue-300 ${
+                            activa ? "text-blue-900 dark:text-blue-300" : ""
+                          }`}
+                          title={`Ordenar por ${colLabel.toLowerCase()}`}
+                        >
+                          <span>{colLabel}</span>
+                          <Icono className={`w-3.5 h-3.5 ${activa ? "opacity-100" : "opacity-50"}`} />
+                        </button>
+                      </th>
+                    );
+                  })}
                   <th className="py-3 px-4">Ubicación</th>
                   <th className="py-3 px-4 text-right">Acciones</th>
                 </tr>
@@ -771,13 +829,14 @@ export default function AdminPersonasPage() {
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
                         <span
+                          title="Inicial del apellido paterno"
                           className={`w-8 h-8 rounded-full border text-xs font-black flex items-center justify-center shrink-0 ${
                             incompleto
                               ? "bg-red-100 dark:bg-red-900/60 border-red-300 dark:border-red-700 text-red-800 dark:text-red-200"
                               : "bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700"
                           }`}
                         >
-                          {ETIQUETA_GENERO[p.genero] ?? "?"}
+                          {inicialApellidoPaterno(p.nombresApellidos)}
                         </span>
                         <div className="min-w-0">
                           <p className="font-semibold text-slate-900 dark:text-white truncate max-w-[240px]">{p.nombresApellidos}</p>
@@ -805,7 +864,7 @@ export default function AdminPersonasPage() {
                         </>
                       ) : (
                         <>
-                          <p className="font-medium">Egresó {p.anioEgreso ?? "—"}</p>
+                          <p className="font-medium text-slate-500 dark:text-slate-400">Pendiente</p>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">
                             {p.planeaTitularse === "SI" ? "Planea titularse"
                               : p.planeaTitularse === "NO_SABE" ? "No sabe"
@@ -839,7 +898,7 @@ export default function AdminPersonasPage() {
                             setMsg(null);
                             setModal("borrar");
                           }}
-                          title="Dar de baja"
+                          title="Eliminar registro"
                           className="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950 rounded-lg transition"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -853,22 +912,26 @@ export default function AdminPersonasPage() {
             </table>
           </div>
 
-          {/* Paginación */}
-          {datos && datos.paginas > 1 && (
-            <div className="flex items-center justify-between px-4 py-3 border-t border-slate-200 dark:border-slate-800 text-xs">
-              <span className="text-slate-500 dark:text-slate-400">
-                Página {datos.pagina} de {datos.paginas} · {datos.total} registros
+          {datos && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 text-xs text-slate-500 dark:text-slate-400">
+              <span>
+                Mostrando <b>{datos.filas.length}</b> de <b>{datos.total}</b> registros
+                {orden === "default"
+                  ? " · Orden: Titulados → Egresados (apellido paterno, materno, más antiguo)"
+                  : ""}
               </span>
-              <div className="flex gap-2">
-                <button disabled={datos.pagina <= 1} onClick={() => setPagina((p) => p - 1)}
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800">
-                  Anterior
+              {orden !== "default" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOrden("default");
+                    setDir("asc");
+                  }}
+                  className="text-blue-800 dark:text-blue-300 font-bold hover:underline"
+                >
+                  Restablecer orden predeterminado
                 </button>
-                <button disabled={datos.pagina >= datos.paginas} onClick={() => setPagina((p) => p + 1)}
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800">
-                  Siguiente
-                </button>
-              </div>
+              )}
             </div>
           )}
         </div>
@@ -903,52 +966,60 @@ export default function AdminPersonasPage() {
 
               {/* Tipo y datos Kardex */}
               <section>
-                <h3 className="text-[11px] font-black uppercase tracking-widest text-blue-900 dark:text-blue-400 mb-3">
-                  Datos de Kardex (K)
-                </h3>
+                <div className="flex items-center gap-2 mb-3">
+                  <h3 className="text-[11px] font-black uppercase tracking-widest text-blue-900 dark:text-blue-400">
+                    Datos de Kardex (K)
+                  </h3>
+                  <InfoTooltip
+                    align="left"
+                    side="bottom"
+                    title="Campos oficiales de Kardex"
+                    content="Estos datos académicos son de solo lectura para el titulado/egresado en su portal y solo pueden ser modificados por Administración o Kardex."
+                  />
+                </div>
                 <div className="grid sm:grid-cols-2 gap-3">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Tipo *
+                    <span className="inline-flex items-center gap-1.5">
+                      Tipo *
+                      {modal === "editar" && (
+                        <InfoTooltip
+                          icon="help"
+                          align="left"
+                          content="Para cambiar un registro de tipo, elimínelo y cree uno nuevo (o apruebe su solicitud de titulación desde Kardex)."
+                        />
+                      )}
+                    </span>
                     <select value={txt(form, "tipo")} onChange={(e) => set("tipo", e.target.value)}
                       disabled={modal === "editar"}
                       className={inp}>
                       <option value="TITULADO">Titulado (obtuvo el título)</option>
                       <option value="EGRESADO">Egresado (pendiente de titularse)</option>
                     </select>
-                    {modal === "editar" && (
-                      <span className="block mt-1 text-[10px] text-slate-400">
-                        Para cambiar el tipo, dé de baja el registro y cree uno nuevo.
-                      </span>
-                    )}
                   </label>
 
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
                     Nombres y apellidos *
-                    <EtiquetaKardex />
                     <input value={txt(form, "nombresApellidos")} onChange={(e) => set("nombresApellidos", e.target.value)} className={inp} />
                     {err("nombresApellidos") && <span className={errMsg}>{err("nombresApellidos")}</span>}
                   </label>
 
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Cédula de identidad * (única)
-                    <span className="ml-1 inline-flex items-center gap-1 align-middle text-[10px] font-black uppercase tracking-wider text-blue-800 dark:text-blue-400 bg-blue-50 dark:bg-blue-950 px-1.5 py-0.5 rounded">
-                      K · no editable
+                    <span className="inline-flex items-center gap-1.5">
+                      Cédula de identidad * (única)
+                      {modal === "editar" && (
+                        <InfoTooltip
+                          icon="help"
+                          align="left"
+                          content="La CI es la llave única del registro y permanece bloqueada en edición para preservar la trazabilidad histórica."
+                        />
+                      )}
                     </span>
                     <input
                       value={txt(form, "cedulaIdentidad")}
                       onChange={(e) => set("cedulaIdentidad", e.target.value)}
                       className={inp}
                       placeholder="1234567"
-                      // La CI es la llave única de todo el registro. Cambiarla dejaría
-                      // huérfanas las sesiones ya abiertas, la auditoría y los reportes
-                      // exportados, así que se congela al editar. Para corregir una CI
-                      // equivocada hay que dar de baja el registro y crear uno nuevo.
                       readOnly={modal === "editar"}
-                      title={
-                        modal === "editar"
-                          ? "La cédula no se puede cambiar: es la llave única del registro"
-                          : undefined
-                      }
                     />
                     {err("cedulaIdentidad") && <span className={errMsg}>{err("cedulaIdentidad")}</span>}
                     {modal === "nuevo" && estadoCi.estado !== "idle" && (
@@ -960,7 +1031,6 @@ export default function AdminPersonasPage() {
 
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
                     Género *
-                    <EtiquetaKardex />
                     <select value={txt(form, "genero")} onChange={(e) => set("genero", e.target.value)} className={inp}>
                       <option value="">Seleccione…</option>
                       <option value="MASCULINO">Masculino</option>
@@ -969,38 +1039,16 @@ export default function AdminPersonasPage() {
                     {err("genero") && <span className={errMsg}>{err("genero")}</span>}
                   </label>
 
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Semestre de ingreso
-                    <EtiquetaKardex />
-                    <input value={txt(form, "semestreIngreso")} onChange={(e) => set("semestreIngreso", e.target.value)} placeholder="I/2016 o 2016" className={inp} />
-                    {err("semestreIngreso") && <span className={errMsg}>{err("semestreIngreso")}</span>}
-                  </label>
-
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Semestre de egreso
-                    <EtiquetaKardex />
-                    <input value={txt(form, "semestreEgreso")} onChange={(e) => set("semestreEgreso", e.target.value)} placeholder="II/2020 o 2020" className={inp} />
-                    {err("semestreEgreso") && <span className={errMsg}>{err("semestreEgreso")}</span>}
-                  </label>
-
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Año de egreso
-                    <EtiquetaKardex />
-                    <input type="number" value={txt(form, "anioEgreso")} onChange={(e) => set("anioEgreso", e.target.value)} className={inp} />
-                  </label>
-
                   {esTitulado && (
                     <>
                       <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
                         Año de titulación
-                        <EtiquetaKardex />
                         <input type="number" value={txt(form, "anioTitulacion")} onChange={(e) => set("anioTitulacion", e.target.value)} className={inp} />
                         {err("anioTitulacion") && <span className={errMsg}>{err("anioTitulacion")}</span>}
                       </label>
 
                       <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
                         Modalidad de titulación
-                        <EtiquetaKardex />
                         <select value={txt(form, "modalidadTitulacion")} onChange={(e) => set("modalidadTitulacion", e.target.value)} className={inp}>
                           <option value="">Seleccione…</option>
                           {MODALIDADES_OFICIALES.map((m) => (
@@ -1010,10 +1058,28 @@ export default function AdminPersonasPage() {
                         {err("modalidadTitulacion") && <span className={errMsg}>{err("modalidadTitulacion")}</span>}
                       </label>
 
-                      <label className="text-xs font-bold text-slate-700 dark:text-slate-300 sm:col-span-2">
+                      <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
                         Área de especialización
-                        <EtiquetaKardex />
                         <input value={txt(form, "areaEspecializacion")} onChange={(e) => set("areaEspecializacion", e.target.value)} className={inp} />
+                      </label>
+
+                      <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                        <span className="inline-flex items-center gap-1.5">
+                          Tiempo egreso → titulación (meses)
+                          <InfoTooltip
+                            icon="help"
+                            content="Meses transcurridos entre la conclusión de estudios (egreso) y la obtención del título."
+                          />
+                        </span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={txt(form, "tiempoEgresoTitulacionMeses")}
+                          onChange={(e) => set("tiempoEgresoTitulacionMeses", e.target.value)}
+                          placeholder="Ej. 18"
+                          className={inp}
+                        />
+                        {err("tiempoEgresoTitulacionMeses") && <span className={errMsg}>{err("tiempoEgresoTitulacionMeses")}</span>}
                       </label>
                     </>
                   )}
@@ -1144,7 +1210,7 @@ export default function AdminPersonasPage() {
                   </label>
 
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 sm:col-span-2">
-                    Observaciones (uso interno de la carrera)
+                    Sugerencias y observaciones sobre la página (opcional)
                     <textarea rows={3} value={txt(form, "observaciones")} onChange={(e) => set("observaciones", e.target.value)} className={inp} />
                   </label>
                 </div>
@@ -1174,7 +1240,7 @@ export default function AdminPersonasPage() {
         </div>
       )}
 
-      {/* ── Modal de baja (individual o masiva) ─────────────────────────────── */}
+      {/* ── Modal de eliminación (individual o masiva) ───────────────────────── */}
       {modal === "borrar" && (modoBorrado === "masivo" ? seleccionados.length > 0 : Boolean(editando)) && (
         <div className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md p-6 shadow-2xl">
@@ -1184,31 +1250,30 @@ export default function AdminPersonasPage() {
               </div>
               <h2 className="font-black text-base text-slate-900 dark:text-white">
                 {modoBorrado === "masivo"
-                  ? `Dar de baja a ${seleccionados.length} registro(s)`
-                  : "Dar de baja"}
+                  ? `Eliminar ${seleccionados.length} registro(s)`
+                  : "Eliminar registro"}
               </h2>
             </div>
 
             {modoBorrado === "masivo" ? (
               <p className="text-sm text-slate-600 dark:text-slate-400">
-                ¿Está seguro de dar de baja los <b>{seleccionados.length}</b> registros seleccionados?
+                ¿Está seguro de eliminar los <b>{seleccionados.length}</b> registros seleccionados?
               </p>
             ) : (
               <p className="text-sm text-slate-600 dark:text-slate-400">
-                ¿Está seguro de dar de baja a <b>{editando!.nombresApellidos}</b> ({editando!.cedulaIdentidad})?
+                ¿Está seguro de eliminar a <b>{editando!.nombresApellidos}</b> ({editando!.cedulaIdentidad})?
               </p>
             )}
 
             <div className="mt-3 bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-900 rounded-lg px-3 py-2 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
               <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
               <span>
-                Es una <b>baja lógica</b>: el registro se conserva y queda marcado, porque los titulados
-                y egresados son evidencia de acreditación. La acción queda registrada en la auditoría.
+                El registro se <b>eliminará definitivamente de la base de datos</b> y la cédula volverá a quedar disponible. El motivo quedará guardado en la auditoría.
               </span>
             </div>
 
             <label className="block mt-4 text-xs font-bold text-slate-700 dark:text-slate-300">
-              Motivo de la baja *
+              Motivo de eliminación *
               <textarea
                 rows={3}
                 maxLength={500}
@@ -1238,7 +1303,7 @@ export default function AdminPersonasPage() {
                 disabled={guardando || motivoBaja.trim().length < 3}
                 className="px-4 py-2 rounded-xl text-xs font-black bg-red-700 hover:bg-red-800 text-white disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {guardando ? "Procesando…" : "Sí, dar de baja"}
+                {guardando ? "Procesando…" : "Sí, eliminar"}
               </button>
             </div>
           </div>

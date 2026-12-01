@@ -8,16 +8,17 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const LOTE_STREAM = 500;
+const TIMEOUT_INACTIVIDAD_MS = 60_000;
 
 /**
- * GET /api/respaldar → respaldo lógico consistente en STREAMING real (bajo consumo RAM).
+ * GET /api/respaldar → respaldo lógico consistente en STREAMING real con backpressure.
  *
  * Lee directamente de PostgreSQL mediante paginación keyset (`WHERE pk > $1 LIMIT 500`)
- * dentro de una transacción `REPEATABLE READ READ ONLY`:
+ * dentro de una transacción `REPEATABLE READ READ ONLY` invocada bajo demanda en `pull()`:
  *  1. Obtiene nombres reales de columna en PostgreSQL (`snake_case`), generando SQL 100 %
  *     restaurable con `psql` (más `setval` para secuencias `SERIAL`).
- *  2. Nunca acumula todas las tablas en un objeto JS gigante: el consumo de RAM se
- *     mantiene constante (< 5 MB) dentro del límite de 1 GB del contenedor.
+ *  2. Respeta contrapresión de Web Streams: solo lee el siguiente lote cuando el cliente
+ *     consume el anterior, manteniendo la memoria en < 5 MB.
  */
 export async function GET(req: NextRequest) {
   const denegado = await exigirAdmin(req);
@@ -39,7 +40,17 @@ export async function GET(req: NextRequest) {
 
     const cliente = await pool.connect();
     let liberado = false;
+    let timerInactividad: ReturnType<typeof setTimeout> | null = null;
+
+    const limpiarTimer = () => {
+      if (timerInactividad) {
+        clearTimeout(timerInactividad);
+        timerInactividad = null;
+      }
+    };
+
     const liberar = async () => {
+      limpiarTimer();
       if (liberado) return;
       liberado = true;
       await cliente.query("COMMIT").catch(() => {});
@@ -49,13 +60,14 @@ export async function GET(req: NextRequest) {
     try {
       await cliente.query("BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
 
+      const expresionesConteo = TABLAS_RESPALDO.map(
+        ({ nombre }) => `(SELECT count(*)::int FROM ${identificadorSql(nombre)}) AS ${identificadorSql(nombre)}`
+      ).join(", ");
+      const resConteos = await cliente.query<Record<string, number>>(`SELECT ${expresionesConteo}`);
+      const filaConteos = resConteos.rows[0] ?? {};
       const conteos: Record<string, number> = {};
       for (const { nombre } of TABLAS_RESPALDO) {
-        const tablaSql = identificadorSql(nombre);
-        const r = await cliente.query<{ total: number }>(
-          `SELECT count(*)::int AS total FROM ${tablaSql}`
-        );
-        conteos[nombre] = r.rows[0]?.total ?? 0;
+        conteos[nombre] = Number(filaConteos[nombre] ?? 0);
       }
 
       const sello = new Date().toISOString().replace(/[:.]/g, "-");
@@ -72,55 +84,80 @@ export async function GET(req: NextRequest) {
         req,
       });
 
+      const enc = new TextEncoder();
+
       if (formato === "json") {
-        const stream = new ReadableStream({
-          async start(control) {
-            const enc = new TextEncoder();
-            const enviar = (s: string) => control.enqueue(enc.encode(s));
+        let cabeceraEnviada = false;
+        let idxTabla = 0;
+        let tablaAbierta = false;
+        let ultimoPk = 0;
+        let primeraFila = true;
+
+        const stream = new ReadableStream<Uint8Array>({
+          async pull(control) {
+            limpiarTimer();
+            timerInactividad = setTimeout(() => {
+              void liberar();
+              try {
+                control.error(new Error("Tiempo de espera agotado durante la descarga del respaldo"));
+              } catch {}
+            }, TIMEOUT_INACTIVIDAD_MS);
+
             try {
-              const meta = {
-                respaldo: "Sistema de Seguimiento a Titulados y Egresados",
-                generadoEn: new Date().toISOString(),
-                generadoPor: origen,
-                nota: "Volcado consistente generado en streaming por lotes.",
-                conteos,
-              };
-              // Abrimos el objeto raíz y escribimos metadatos + propiedad "datos" en streaming
-              const cabecera = JSON.stringify(meta, null, 2).slice(0, -2);
-              enviar(`${cabecera},\n  "datos": {\n`);
-
-              for (let idxTabla = 0; idxTabla < TABLAS_RESPALDO.length; idxTabla++) {
-                const { nombre, pk } = TABLAS_RESPALDO[idxTabla]!;
-                const tablaSql = identificadorSql(nombre);
-                const pkSql = identificadorSql(pk);
-                enviar(`    ${JSON.stringify(nombre)}: [`);
-
-                let ultimoPk = 0;
-                let primeraFila = true;
-                while (true) {
-                  const lote = await cliente.query<Record<string, unknown>>(
-                    `SELECT * FROM ${tablaSql} WHERE ${pkSql} > $1 ORDER BY ${pkSql} ASC LIMIT $2`,
-                    [ultimoPk, LOTE_STREAM]
-                  );
-                  if (lote.rows.length === 0) break;
-
-                  const trozo: string[] = [];
-                  for (const fila of lote.rows) {
-                    ultimoPk = Number(fila[pk] ?? ultimoPk);
-                    trozo.push(`${primeraFila ? "\n      " : ",\n      "}${JSON.stringify(fila)}`);
-                    primeraFila = false;
-                  }
-                  enviar(trozo.join(""));
-                }
-
-                const comaTabla = idxTabla < TABLAS_RESPALDO.length - 1 ? "," : "";
-                enviar(`${primeraFila ? "" : "\n    "}]${comaTabla}\n`);
+              if (!cabeceraEnviada) {
+                cabeceraEnviada = true;
+                const meta = {
+                  respaldo: "Sistema de Seguimiento a Titulados y Egresados",
+                  generadoEn: new Date().toISOString(),
+                  generadoPor: origen,
+                  nota: "Volcado consistente generado en streaming por lotes.",
+                  conteos,
+                };
+                const cabecera = JSON.stringify(meta, null, 2).slice(0, -2);
+                control.enqueue(enc.encode(`${cabecera},\n  "datos": {\n`));
+                return;
               }
 
-              enviar("  }\n}\n");
-              await liberar();
-              await promesaAuditoria;
-              control.close();
+              if (idxTabla >= TABLAS_RESPALDO.length) {
+                control.enqueue(enc.encode("  }\n}\n"));
+                await liberar();
+                await promesaAuditoria;
+                control.close();
+                return;
+              }
+
+              const { nombre, pk } = TABLAS_RESPALDO[idxTabla]!;
+              const tablaSql = identificadorSql(nombre);
+              const pkSql = identificadorSql(pk);
+
+              if (!tablaAbierta) {
+                tablaAbierta = true;
+                ultimoPk = 0;
+                primeraFila = true;
+                control.enqueue(enc.encode(`    ${JSON.stringify(nombre)}: [`));
+                return;
+              }
+
+              const lote = await cliente.query<Record<string, unknown>>(
+                `SELECT * FROM ${tablaSql} WHERE ${pkSql} > $1 ORDER BY ${pkSql} ASC LIMIT $2`,
+                [ultimoPk, LOTE_STREAM]
+              );
+
+              if (lote.rows.length > 0) {
+                const trozo: string[] = [];
+                for (const fila of lote.rows) {
+                  ultimoPk = Number(fila[pk] ?? ultimoPk);
+                  trozo.push(`${primeraFila ? "\n      " : ",\n      "}${JSON.stringify(fila)}`);
+                  primeraFila = false;
+                }
+                control.enqueue(enc.encode(trozo.join("")));
+                if (lote.rows.length === LOTE_STREAM) return;
+              }
+
+              const comaTabla = idxTabla < TABLAS_RESPALDO.length - 1 ? "," : "";
+              control.enqueue(enc.encode(`${primeraFila ? "" : "\n    "}]${comaTabla}\n`));
+              idxTabla++;
+              tablaAbierta = false;
             } catch (err) {
               await liberar();
               control.error(err);
@@ -143,51 +180,80 @@ export async function GET(req: NextRequest) {
       }
 
       // ── formato SQL: sentencias INSERT válidas con columnas reales de PostgreSQL ──
-      const stream = new ReadableStream({
-        async start(control) {
-          const enc = new TextEncoder();
-          const enviar = (s: string) => control.enqueue(enc.encode(s));
+      let cabeceraSqlEnviada = false;
+      let idxTabla = 0;
+      let tablaIniciada = false;
+      let ultimoPk = 0;
+      let tieneFilas = false;
+
+      const stream = new ReadableStream<Uint8Array>({
+        async pull(control) {
+          limpiarTimer();
+          timerInactividad = setTimeout(() => {
+            void liberar();
+            try {
+              control.error(new Error("Tiempo de espera agotado durante la descarga del respaldo"));
+            } catch {}
+          }, TIMEOUT_INACTIVIDAD_MS);
+
           try {
-            enviar(`-- Respaldo generado por la aplicación el ${new Date().toISOString()}\n`);
-            enviar("BEGIN;\n");
-
-            for (const { nombre, pk, secuencia } of TABLAS_RESPALDO) {
-              const tablaSql = identificadorSql(nombre);
-              const pkSql = identificadorSql(pk);
-              enviar(`\n-- Tabla: ${nombre} (${conteos[nombre] ?? 0} registros)\n`);
-
-              let ultimoPk = 0;
-              let tieneFilas = false;
-              while (true) {
-                const lote = await cliente.query<Record<string, unknown>>(
-                  `SELECT * FROM ${tablaSql} WHERE ${pkSql} > $1 ORDER BY ${pkSql} ASC LIMIT $2`,
-                  [ultimoPk, LOTE_STREAM]
-                );
-                if (lote.rows.length === 0) break;
-                tieneFilas = true;
-
-                const lineas: string[] = [];
-                for (const fila of lote.rows) {
-                  ultimoPk = Number(fila[pk] ?? ultimoPk);
-                  const cols = Object.keys(fila);
-                  const colsSql = cols.map(identificadorSql).join(", ");
-                  const valsSql = cols.map((c) => literalSql(fila[c])).join(", ");
-                  lineas.push(`INSERT INTO ${tablaSql} (${colsSql}) VALUES (${valsSql});\n`);
-                }
-                enviar(lineas.join(""));
-              }
-
-              if (secuencia && tieneFilas) {
-                enviar(
-                  `SELECT setval(pg_get_serial_sequence('${nombre}', '${pk}'), COALESCE((SELECT MAX(${pkSql}) FROM ${tablaSql}), 1), true);\n`
-                );
-              }
+            if (!cabeceraSqlEnviada) {
+              cabeceraSqlEnviada = true;
+              control.enqueue(
+                enc.encode(`-- Respaldo generado por la aplicación el ${new Date().toISOString()}\nBEGIN;\n`)
+              );
+              return;
             }
 
-            enviar("\nCOMMIT;\n");
-            await liberar();
-            await promesaAuditoria;
-            control.close();
+            if (idxTabla >= TABLAS_RESPALDO.length) {
+              control.enqueue(enc.encode("\nCOMMIT;\n"));
+              await liberar();
+              await promesaAuditoria;
+              control.close();
+              return;
+            }
+
+            const { nombre, pk, secuencia } = TABLAS_RESPALDO[idxTabla]!;
+            const tablaSql = identificadorSql(nombre);
+            const pkSql = identificadorSql(pk);
+
+            if (!tablaIniciada) {
+              tablaIniciada = true;
+              ultimoPk = 0;
+              tieneFilas = false;
+              control.enqueue(enc.encode(`\n-- Tabla: ${nombre} (${conteos[nombre] ?? 0} registros)\n`));
+              return;
+            }
+
+            const lote = await cliente.query<Record<string, unknown>>(
+              `SELECT * FROM ${tablaSql} WHERE ${pkSql} > $1 ORDER BY ${pkSql} ASC LIMIT $2`,
+              [ultimoPk, LOTE_STREAM]
+            );
+
+            if (lote.rows.length > 0) {
+              tieneFilas = true;
+              const lineas: string[] = [];
+              for (const fila of lote.rows) {
+                ultimoPk = Number(fila[pk] ?? ultimoPk);
+                const cols = Object.keys(fila);
+                const colsSql = cols.map(identificadorSql).join(", ");
+                const valsSql = cols.map((c) => literalSql(fila[c])).join(", ");
+                lineas.push(`INSERT INTO ${tablaSql} (${colsSql}) VALUES (${valsSql});\n`);
+              }
+              control.enqueue(enc.encode(lineas.join("")));
+              if (lote.rows.length === LOTE_STREAM) return;
+            }
+
+            if (secuencia && tieneFilas) {
+              control.enqueue(
+                enc.encode(
+                  `SELECT setval(pg_get_serial_sequence('${nombre}', '${pk}'), COALESCE((SELECT MAX(${pkSql}) FROM ${tablaSql}), 1), true);\n`
+                )
+              );
+            }
+
+            idxTabla++;
+            tablaIniciada = false;
           } catch (err) {
             await liberar();
             control.error(err);

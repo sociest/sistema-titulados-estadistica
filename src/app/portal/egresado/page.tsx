@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { validarSectorOtro } from "@/lib/sectorOtro";
 import AvisoProteccionDatos from "@/components/AvisoProteccionDatos";
+import InfoTooltip from "@/components/InfoTooltip";
 
 interface SolicitudPropia {
   id: number;
@@ -38,15 +39,32 @@ export default function EgresadoPortal() {
   }, [loading, user, router]);
 
   useEffect(() => {
-    if (user?.ci) fetch(`/api/personas?ci=${encodeURIComponent(user.ci)}`).then(r=>r.json()).then(d=>{ setData(d); setPlanea(d.planeaTitularse||""); setInicio(d.inicioProcesoTitulacion||""); setSector(d.sectorTrabajo||""); setOtroSector(d.sectorTrabajoOtro||""); }).catch(()=>{});
-  }, [user]);
+    if (!user?.ci) return;
+    const controller = new AbortController();
+    fetch(`/api/personas?ci=${encodeURIComponent(user.ci)}`, { signal: controller.signal })
+      .then((r) => r.json())
+      .then((d) => {
+        if (controller.signal.aborted) return;
+        setData(d);
+        setPlanea(d.planeaTitularse || "");
+        setInicio(d.inicioProcesoTitulacion || "");
+        setSector(d.sectorTrabajo || "");
+        setOtroSector(d.sectorTrabajoOtro || "");
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [user?.ci]);
 
   useEffect(() => {
     if (!user?.ci) return;
-    fetch("/api/solicitudes", { cache: "no-store" }).then(async (response) => {
-      const rows = await response.json();
-      if (response.ok && Array.isArray(rows)) setSolicitudes(rows);
-    }).catch(() => {});
+    const controller = new AbortController();
+    fetch("/api/solicitudes", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const rows = await response.json();
+        if (!controller.signal.aborted && response.ok && Array.isArray(rows)) setSolicitudes(rows);
+      })
+      .catch(() => {});
+    return () => controller.abort();
   }, [user?.ci]);
 
   if (loading || !data) return <div className="max-w-3xl mx-auto p-6 text-sm text-slate-500 dark:text-slate-400">Cargando formulario de egresado...</div>;
@@ -133,24 +151,33 @@ export default function EgresadoPortal() {
   const K = "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-not-allowed border-slate-200 dark:border-slate-700";
   return (
     <div className="max-w-3xl mx-auto p-6 space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-900 rounded-xl p-3 text-xs">
-        <div><b>Formulario Egresado</b></div>
-        <div className="flex items-center gap-2">
-          <a href="/kpis/egresados" className="font-bold text-amber-800 dark:text-amber-300 hover:underline inline-flex items-center gap-1">
-            📊 Ver Indicadores y Gráficos de Egresados →
-          </a>
-        </div>
-      </div>
       {/* El aviso va ANTES de los campos: informar después de que la persona ya entregó
           sus datos no cumple el deber de información previa del Art. 22.f de la Ley 1405. */}
       <AvisoProteccionDatos />
       <form onSubmit={onSave} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
-        <h1 className="font-black text-lg text-slate-900 dark:text-white">Registro de Egresado — {data.nombresApellidos}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+              Portal del Egresado
+            </span>
+            <h1 className="font-black text-lg text-slate-900 dark:text-white flex items-center gap-2">
+              {data.nombresApellidos}
+              <InfoTooltip
+                align="left"
+                side="bottom"
+                title="Datos académicos (Kardex)"
+                content="Su nombre, C.I. y género son de solo lectura. Si ya se tituló, adjunte su respaldo al final del formulario para que Kardex actualice su estado."
+              />
+            </h1>
+          </div>
+          <a href="/kpis/egresados" className="text-xs font-bold text-amber-800 dark:text-amber-300 hover:underline">
+            Ver indicadores de Egresados →
+          </a>
+        </div>
         <div className="grid sm:grid-cols-2 gap-3">
           <label className={lbl}>Nombres y apellidos<input value={data.nombresApellidos} disabled className={`w-full mt-1 border rounded-lg px-2 py-2 text-sm ${K}`} /></label>
           <label className={lbl}>Cédula<input value={data.cedulaIdentidad} disabled className={`w-full mt-1 border rounded-lg px-2 py-2 text-sm ${K}`} /></label>
           <label className={lbl}>Género<input value={data.genero} disabled className={`w-full mt-1 border rounded-lg px-2 py-2 text-sm ${K}`} /></label>
-          <label className={lbl}>Semestre egreso<input value={data.semestreEgreso||""} disabled className={`w-full mt-1 border rounded-lg px-2 py-2 text-sm ${K}`} /></label>
         </div>
         
         <hr className="border-slate-200 dark:border-slate-800" />
@@ -183,10 +210,18 @@ export default function EgresadoPortal() {
             )}
           </div>
         <div className="grid sm:grid-cols-2 gap-3">
-          <label className="text-xs font-bold sm:col-span-2 text-slate-700 dark:text-slate-300">Ayúdanos con tus sugerencias y observaciones sobre la página<textarea name="observaciones" defaultValue={data.observaciones||""} rows={3} className={input} /></label>
+          <label className="text-xs font-bold sm:col-span-2 text-slate-700 dark:text-slate-300">Ayúdanos con tus sugerencias y observaciones sobre la página (opcional)<textarea name="observaciones" defaultValue={data.observaciones||""} rows={3} className={input} /></label>
         </div>
         <section className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-          <label className={lbl}>¿Ya te titulaste?
+          <label className={lbl}>
+            <span className="inline-flex items-center gap-1.5">
+              ¿Ya te titulaste?
+              <InfoTooltip
+                icon="help"
+                title="Solicitud a Kardex"
+                content="Si ya obtuvo su título profesional, elija 'Sí' y adjunte hasta 5 documentos (PDF, PNG o JPEG, máx. 10 MB c/u) para su validación."
+              />
+            </span>
             <select value={yaSeTitulado} onChange={(event) => { setYaSeTitulado(event.target.value); if (event.target.value !== "SI") { setDocumentos([]); setMensajeSolicitud(""); } }} className={input}>
               <option value="">Seleccione</option><option value="NO">No</option><option value="SI">Sí</option>
             </select>

@@ -88,7 +88,7 @@ export async function GET(req: NextRequest) {
     const [persona] = await db
       .select()
       .from(personas)
-      .where(sql`upper(${personas.cedulaIdentidad}) = ${ciSolicitada}`)
+      .where(eq(personas.cedulaIdentidad, ciSolicitada))
       .limit(1);
 
     if (!persona) {

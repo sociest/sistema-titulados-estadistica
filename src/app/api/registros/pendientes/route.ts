@@ -31,22 +31,24 @@ export async function GET(req: NextRequest) {
     }
 
     if (sp.get("resumen") === "1") {
-      const [conteo] = await db
-        .select({ n: count() })
-        .from(personas)
-        .where(
-          sql`${personas.estadoRegistro} in ('PENDIENTE','RECHAZADO') and ${personas.activo} = true`
-        );
-      const [verificados] = await db
-        .select({ n: count() })
-        .from(personas)
-        .where(
-          and(
-            eq(personas.estadoRegistro, "PENDIENTE"),
-            eq(personas.activo, true),
-            sql`exists (select 1 from ${verificaciones} v where v.id_persona = ${personas.id} and v.proposito = 'REGISTRO' and v.usada_en is not null)`
-          )
-        );
+      const [[conteo], [verificados]] = await Promise.all([
+        db
+          .select({ n: count() })
+          .from(personas)
+          .where(
+            sql`${personas.estadoRegistro} in ('PENDIENTE','RECHAZADO') and ${personas.activo} = true`
+          ),
+        db
+          .select({ n: count() })
+          .from(personas)
+          .where(
+            and(
+              eq(personas.estadoRegistro, "PENDIENTE"),
+              eq(personas.activo, true),
+              sql`exists (select 1 from ${verificaciones} v where v.id_persona = ${personas.id} and v.proposito = 'REGISTRO' and v.usada_en is not null)`
+            )
+          ),
+      ]);
       return NextResponse.json({
         pendientes: conteo?.n ?? 0,
         pendientesVerificados: verificados?.n ?? 0,
@@ -68,9 +70,6 @@ export async function GET(req: NextRequest) {
         genero: personas.genero,
         correoElectronico: personas.correoElectronico,
         telefono: personas.telefono,
-        semestreIngreso: personas.semestreIngreso,
-        semestreEgreso: personas.semestreEgreso,
-        anioEgreso: personas.anioEgreso,
         anioTitulacion: personas.anioTitulacion,
         modalidadTitulacion: personas.modalidadTitulacion,
         areaEspecializacion: personas.areaEspecializacion,

@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import KardexNav from "@/components/KardexNav";
+import InfoTooltip from "@/components/InfoTooltip";
 
 interface HojaOmitida {
   hoja: string;
@@ -34,9 +35,6 @@ interface OpcionConflicto {
     tipo: string;
     nombresApellidos: string;
     genero: string;
-    semestreIngreso: string | null;
-    semestreEgreso: string | null;
-    anioEgreso: number | null;
     anioTitulacion: number | null;
     modalidadTitulacion: string | null;
     correoElectronico: string | null;
@@ -62,9 +60,6 @@ const COLUMNAS_PLANTILLA = [
   "nombres_apellidos",
   "cedula_identidad",
   "genero",
-  "semestre_ingreso",
-  "semestre_egreso",
-  "anio_egreso",
   "anio_titulacion",
   "modalidad_titulacion",
   "area_especializacion",
@@ -91,9 +86,6 @@ const FILAS_EJEMPLO = [
     "BENSON FLORES MENDEZ",
     "99999901",
     "MASCULINO",
-    "I/2016",
-    "II/2020",
-    2020,
     2021,
     "TESIS",
     "",
@@ -118,9 +110,6 @@ const FILAS_EJEMPLO = [
     "FLOR LOPEZ HURTADO",
     "99999902",
     "FEMENINO",
-    "II/2018",
-    "I/2023",
-    2023,
     "",
     "",
     "",
@@ -250,25 +239,21 @@ export default function AdminImportarPage() {
     XLSX.writeFile(libro, "plantilla_importacion.xlsx");
   };
 
-  const REGLAS_IMPORTACION = (
-    <>
+  const REGLAS_RESUMEN = (
+    <ul className="space-y-1.5 list-disc pl-4">
       <li>
-        Solo son obligatorios <b>tipo</b> (<code>TITULADO</code> o <code>EGRESADO</code>), <b>nombres_apellidos</b>, <b>cedula_identidad</b> y <b>genero</b> (<code>MASCULINO</code> o <code>FEMENINO</code>). Todo lo demás (semestres, años, modalidad, correo, etc.) es opcional: si falta algún dato académico, el registro ingresa igual y quedará resaltado en rojo en la lista de personas para completarlo después.
+        <b>Obligatorios:</b> tipo (TITULADO/EGRESADO), nombres_apellidos, cedula_identidad y genero.
       </li>
       <li>
-        Los archivos Excel pueden tener <b>varias hojas</b>: se revisan todas. Si una hoja tiene error o le faltan columnas obligatorias, se omite indicando el motivo y continúa con las demás.
+        <b>Normalización:</b> convierte texto a MAYÚSCULAS preservando Ñ, tildes y siglas de modalidad (EG, TG/TD, PG).
       </li>
       <li>
-        Si una misma <b>cédula</b> aparece repetida en más de una hoja o fila, se abrirá una ventana para elegir de qué fuente conservar cada registro (todo de una hoja o combinación mixta).
+        <b>Multi-hoja y duplicados:</b> lee todas las hojas válidas; si una C.I. se repite en varias hojas, permite elegir cuál conservar.
       </li>
       <li>
-        Normalización automática: los nombres y valores se limpian y convierten a <b>MAYÚSCULAS</b> preservando <b>Ñ</b>, tildes (<b>Á, É, Í, Ó, Ú</b>) y apóstrofes (ej. <code>laleshk&apos;a</code> → <code>LALESHK&apos;A</code>). Acepta errores de mayúsculas/minúsculas en género (ej. <code>MASculino</code> → <code>MASCULINO</code>) y siglas en modalidad: <code>EG</code> / <code>E.G.</code> → <code>EXAMEN DE GRADO</code>, <code>TG</code> / <code>TD</code> → <code>TRABAJO DIRIGIDO</code>, <code>PG</code> → <code>PROYECTO DE GRADO</code>, <code>EXCELENCIA</code>.
+        <b>Incompletos:</b> registros sin año o modalidad ingresan y se remarcan en rojo para completarlos luego.
       </li>
-      <li>
-        Si la cédula ya existe en la base de datos, la fila se rechaza <b>a menos que marques &quot;Sobrescribir&quot;</b>.
-      </li>
-      <li>El archivo se procesa en memoria y no queda almacenado en el servidor.</li>
-    </>
+    </ul>
   );
 
   if (authLoading) {
@@ -289,9 +274,14 @@ export default function AdminImportarPage() {
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
             <Upload className="w-6 h-6 text-teal-700 dark:text-teal-400" />
             Importación masiva
+            <InfoTooltip
+              side="bottom"
+              title="Reglas y normalización"
+              content={REGLAS_RESUMEN}
+            />
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Carga de titulados y egresados desde Excel (multi-hoja) o CSV
+            Carga en memoria desde Excel (.xlsx, .xls) o CSV (.csv)
           </p>
         </div>
       </div>
@@ -346,7 +336,11 @@ export default function AdminImportarPage() {
                 onChange={(e) => setSobrescribir(e.target.checked)}
                 className="w-4 h-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
               />
-              Sobrescribir si la cédula ya existe
+              <span>Sobrescribir si la C.I. ya existe</span>
+              <InfoTooltip
+                icon="help"
+                content="Si está marcado, actualiza los registros existentes con la misma cédula sin borrar su contraseña personalizada."
+              />
             </label>
             <button
               onClick={() => void enviarImportacion()}
@@ -472,14 +466,6 @@ export default function AdminImportarPage() {
         </>
       )}
 
-      {/* Ayuda */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6">
-        <h2 className="font-black text-sm text-slate-900 dark:text-white mb-3">Reglas de la importación</h2>
-        <ul className="space-y-1.5 text-xs text-slate-600 dark:text-slate-400 list-disc pl-5">
-          {REGLAS_IMPORTACION}
-        </ul>
-      </div>
-
       {/* Modal de resolución de cédulas duplicadas entre hojas */}
       {conflictoModal && (
         <div className="fixed inset-0 z-[120] bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true">
@@ -598,8 +584,7 @@ export default function AdminImportarPage() {
                               )}
                             </div>
                             <p className="text-slate-600 dark:text-slate-300">
-                              Género: <b>{op.resumen.genero}</b> · Ingreso: <b>{op.resumen.semestreIngreso || "—"}</b> · Egreso:{" "}
-                              <b>{op.resumen.semestreEgreso || "—"}</b> ({op.resumen.anioEgreso ?? "—"})
+                              Género: <b>{op.resumen.genero}</b>
                               {op.resumen.tipo === "TITULADO" && (
                                 <>
                                   {" "}· Titulación: <b>{op.resumen.anioTitulacion ?? "—"}</b> · Modalidad:{" "}

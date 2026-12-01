@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { aFiltroEnum, aValorEnum } from "@/lib/filtros";
 import { personas, credencialesPersona } from "@/db/schema";
-import { and, count, desc, eq, ilike, inArray, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 import { exigirAdminOKardex, exigirAdminOContacto, verificarCsrf, errorInterno, leerSesionVigente } from "@/lib/guards";
 import { registrarCambio } from "@/lib/auditoriaTablas";
 import { registrarAuditoria } from "@/lib/auditoria";
@@ -11,6 +11,7 @@ import { calcularCambios } from "@/lib/diff";
 import { personaAdminSchema, personaAutogestionSchema, primerErrorZod } from "@/lib/validaciones";
 import { invalidarCacheDashboard } from "@/lib/cacheDashboard";
 import { hashPasswordAsync } from "@/lib/password";
+import { eliminarPersonasConArchivos } from "@/lib/personasBorrado";
 
 export const dynamic = "force-dynamic";
 
@@ -25,13 +26,6 @@ export const dynamic = "force-dynamic";
  *   POST   /api/personas              → ALTA de titulado/egresado (admin)
  *   PATCH  /api/personas?ci=...       → edición del perfil (admin o el propio titular)
  */
-
-const ORDENES: Record<string, any> = {
-  nombre: personas.nombresApellidos,
-  anio: sql`coalesce(${personas.anioTitulacion}, ${personas.anioEgreso})`,
-  creado: personas.creadoEn,
-  actualizado: personas.actualizadoEn,
-};
 
 /**
  * GET /api/personas
@@ -56,6 +50,10 @@ export async function GET(req: NextRequest) {
 
       if (!rows.length)
         return NextResponse.json({ error: "No se encontró el registro" }, { status: 404 });
+
+      if (sp.get("soloActivos") === "1" && !rows[0]!.activo) {
+        return NextResponse.json({ error: "No se encontró el registro" }, { status: 404 });
+      }
 
       // Un registro dado de baja sigue siendo legible (el histórico de acreditación lo
       // necesita), pero el titular no puede iniciar sesión ni editarlo: el código 403
@@ -104,16 +102,27 @@ export async function GET(req: NextRequest) {
       if (modalidadValida) conds.push(eq(personas.modalidadTitulacion, modalidadValida));
     }
 
-    const anioMin = sp.get("anioMin");
-    if (anioMin)
-      conds.push(
-        sql`coalesce(${personas.anioTitulacion}, ${personas.anioEgreso}) >= ${parseInt(anioMin, 10)}`
-      );
-    const anioMax = sp.get("anioMax");
-    if (anioMax)
-      conds.push(
-        sql`coalesce(${personas.anioTitulacion}, ${personas.anioEgreso}) <= ${parseInt(anioMax, 10)}`
-      );
+    const anioMinRaw = sp.get("anioMin");
+    const anioMin = anioMinRaw ? parseInt(anioMinRaw, 10) : null;
+    const anioMaxRaw = sp.get("anioMax");
+    const anioMax = anioMaxRaw ? parseInt(anioMaxRaw, 10) : null;
+
+    if (tipo !== "EGRESADO") {
+      if (anioMin !== null && Number.isFinite(anioMin)) {
+        conds.push(
+          tipo === "TITULADO"
+            ? sql`${personas.anioTitulacion} >= ${anioMin}`
+            : sql`(${personas.tipo} = 'EGRESADO' OR ${personas.anioTitulacion} >= ${anioMin})`
+        );
+      }
+      if (anioMax !== null && Number.isFinite(anioMax)) {
+        conds.push(
+          tipo === "TITULADO"
+            ? sql`${personas.anioTitulacion} <= ${anioMax}`
+            : sql`(${personas.tipo} = 'EGRESADO' OR ${personas.anioTitulacion} <= ${anioMax})`
+        );
+      }
+    }
 
     // Búsqueda por nombre o CI. Se limita a 80 caracteres y se neutralizan los comodines
     // de ILIKE (`%` y `_`) para que un usuario no pueda provocar un escaneo completo de
@@ -131,32 +140,69 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    const condIncompleto = sql`(
+      ${personas.genero} = 'PREFIERO_NO_DECIR'
+      OR (${personas.tipo} = 'TITULADO' AND (${personas.anioTitulacion} IS NULL OR ${personas.modalidadTitulacion} IS NULL))
+    )`;
+
     if (sp.get("soloIncompletos") === "true") {
-      conds.push(
-        sql`(
-          ${personas.genero} = 'PREFIERO_NO_DECIR'
-          OR ${personas.semestreIngreso} IS NULL OR trim(${personas.semestreIngreso}) = ''
-          OR ${personas.semestreEgreso} IS NULL OR trim(${personas.semestreEgreso}) = ''
-          OR ${personas.anioEgreso} IS NULL
-          OR (${personas.tipo} = 'TITULADO' AND (${personas.anioTitulacion} IS NULL OR ${personas.modalidadTitulacion} IS NULL))
-        )`
-      );
+      conds.push(condIncompleto);
     }
 
     const where = conds.length ? and(...conds) : undefined;
 
     const pagina = Math.max(1, parseInt(sp.get("page") ?? "1", 10) || 1);
     const perPage = Math.min(200, Math.max(5, parseInt(sp.get("perPage") ?? "25", 10) || 25));
-    const ordenCol = ORDENES[sp.get("orden") ?? "nombre"] ?? personas.nombresApellidos;
-    const direccion = sp.get("dir") === "desc" ? desc(ordenCol) : ordenCol;
+    const ordenParam = sp.get("orden") ?? "default";
+    const esDesc = sp.get("dir") === "desc";
 
-    const condIncompleto = sql`(
-      ${personas.genero} = 'PREFIERO_NO_DECIR'
-      OR ${personas.semestreIngreso} IS NULL OR trim(${personas.semestreIngreso}) = ''
-      OR ${personas.semestreEgreso} IS NULL OR trim(${personas.semestreEgreso}) = ''
-      OR ${personas.anioEgreso} IS NULL
-      OR (${personas.tipo} = 'TITULADO' AND (${personas.anioTitulacion} IS NULL OR ${personas.modalidadTitulacion} IS NULL))
-    )`;
+    // Extracción de apellido paterno y materno desde `nombresApellidos` (formato: Nombres ApPat ApMat)
+    const exprTokens = sql`regexp_split_to_array(trim(${personas.nombresApellidos}), '\\s+')`;
+    const exprLen = sql`coalesce(array_length(${exprTokens}, 1), 0)`;
+    const exprApPat = sql`lower(coalesce(case when ${exprLen} >= 3 then (${exprTokens})[${exprLen} - 1] when ${exprLen} = 2 then (${exprTokens})[2] else (${exprTokens})[1] end, ''))`;
+    const exprApMat = sql`lower(coalesce(case when ${exprLen} >= 3 then (${exprTokens})[${exprLen}] else '' end, ''))`;
+    const dirFn = (col: Parameters<typeof asc>[0]) => (esDesc ? desc(col) : asc(col));
+
+    let orderByClauses;
+    if (ordenParam === "persona" || ordenParam === "nombre") {
+      orderByClauses = [dirFn(exprApPat), dirFn(exprApMat), asc(personas.creadoEn), asc(personas.id)];
+    } else if (ordenParam === "tipo") {
+      orderByClauses = [
+        esDesc
+          ? sql`CASE WHEN ${personas.tipo} = 'EGRESADO' THEN 0 ELSE 1 END`
+          : sql`CASE WHEN ${personas.tipo} = 'TITULADO' THEN 0 ELSE 1 END`,
+        asc(exprApPat),
+        asc(exprApMat),
+        asc(personas.creadoEn),
+        asc(personas.id),
+      ];
+    } else if (ordenParam === "titulacion" || ordenParam === "anio") {
+      orderByClauses = [
+        esDesc ? sql`${personas.anioTitulacion} DESC NULLS LAST` : sql`${personas.anioTitulacion} ASC NULLS LAST`,
+        dirFn(sql`coalesce(${personas.modalidadTitulacion}::text, ${personas.planeaTitularse}::text, '')`),
+        asc(exprApPat),
+        asc(personas.creadoEn),
+        asc(personas.id),
+      ];
+    } else if (ordenParam === "laboral") {
+      orderByClauses = [
+        dirFn(sql`coalesce(${personas.estadoLaboral}::text, '')`),
+        dirFn(sql`coalesce(${personas.sectorTrabajo}::text, '')`),
+        asc(exprApPat),
+        asc(personas.creadoEn),
+        asc(personas.id),
+      ];
+    } else {
+      // Orden predeterminado: Titulados primero, luego Egresados; dentro de cada grupo por
+      // apellido paterno, apellido materno y registro más antiguo primero.
+      orderByClauses = [
+        sql`CASE WHEN ${personas.tipo} = 'TITULADO' THEN 0 ELSE 1 END`,
+        asc(exprApPat),
+        asc(exprApMat),
+        asc(personas.creadoEn),
+        asc(personas.id),
+      ];
+    }
 
     const [[{ total }], filas, resumen] = await Promise.all([
       db.select({ total: count() }).from(personas).where(where),
@@ -164,7 +210,7 @@ export async function GET(req: NextRequest) {
         .select()
         .from(personas)
         .where(where)
-        .orderBy(direccion)
+        .orderBy(...orderByClauses)
         .limit(perPage)
         .offset((pagina - 1) * perPage),
       db
@@ -230,12 +276,12 @@ export async function POST(req: NextRequest) {
 
     const ci = datos.cedulaIdentidad.trim().toUpperCase();
     const duplicado = await db
-      .select({ id: personas.id, nombre: personas.nombresApellidos })
+      .select({ id: personas.id, nombre: personas.nombresApellidos, activo: personas.activo })
       .from(personas)
       .where(eq(personas.cedulaIdentidad, ci))
       .limit(1);
 
-    if (duplicado.length) {
+    if (duplicado.length && duplicado[0]!.activo) {
       return NextResponse.json(
         {
           error: `La cédula ${ci} ya está registrada a nombre de ${duplicado[0]!.nombre}. La cédula debe ser única.`,
@@ -243,6 +289,10 @@ export async function POST(req: NextRequest) {
         },
         { status: 409 }
       );
+    }
+
+    if (duplicado.length && !duplicado[0]!.activo) {
+      await eliminarPersonasConArchivos([duplicado[0]!.id], [ci]);
     }
 
     if (typeof datos.correoElectronico === "string" && datos.correoElectronico.trim() !== "") {
@@ -263,19 +313,10 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Calcular el tiempo egreso → titulación si vino el año de egreso y el de titulación.
-    const tiempoEgresoTitulacionMeses =
-      datos.anioEgreso && datos.anioTitulacion
-        ? (datos.anioTitulacion - datos.anioEgreso) * 12
-        : null;
-
     const fila = {
       ...datos,
       cedulaIdentidad: ci,
-      tiempoEgresoTitulacionMeses:
-        tiempoEgresoTitulacionMeses !== null && tiempoEgresoTitulacionMeses >= 0
-          ? tiempoEgresoTitulacionMeses
-          : datos.tiempoEgresoTitulacionMeses ?? null,
+      tiempoEgresoTitulacionMeses: datos.tiempoEgresoTitulacionMeses ?? null,
     };
 
     const [creada] = await db.insert(personas).values(fila).returning();
@@ -300,7 +341,13 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json(creada, { status: 201 });
-  } catch (e) {
+  } catch (e: unknown) {
+    if ((e as { code?: string })?.code === "23505") {
+      return NextResponse.json(
+        { error: "Ya existe un registro con esa cédula o correo electrónico." },
+        { status: 409 }
+      );
+    }
     return errorInterno(e, "api/personas POST");
   }
 }
@@ -350,9 +397,6 @@ export async function PATCH(req: NextRequest) {
       "tipo",
       "nombresApellidos",
       "genero",
-      "semestreIngreso",
-      "semestreEgreso",
-      "anioEgreso",
       "anioTitulacion",
       "modalidadTitulacion",
       "areaEspecializacion",
@@ -387,6 +431,7 @@ export async function PATCH(req: NextRequest) {
       "sectorTrabajoOtro",
       "ocupacionCargo",
       "trabajaEnEstadistica",
+      "tiempoEgresoTitulacionMeses",
       "tiempoInsercionLaboralMeses",
       "observaciones",
       "nivelEstudio",
@@ -423,6 +468,11 @@ export async function PATCH(req: NextRequest) {
       };
       for (const k of CAMPOS_ADMIN_EDITABLES) {
         baseValidable[k] = k in body && body[k] !== undefined ? body[k] : anterior[k as keyof typeof anterior];
+      }
+      if (baseValidable.tipo === "TITULADO") {
+        baseValidable.planeaTitularse = null;
+        baseValidable.inicioProcesoTitulacion = null;
+        baseValidable.motivoNoTitulacion = null;
       }
       const check = personaAdminSchema.safeParse(baseValidable);
       if (!check.success) {
@@ -491,15 +541,6 @@ export async function PATCH(req: NextRequest) {
       patch.motivoNoTitulacion = null;
     }
 
-    // Recalcular el tiempo egreso → titulación si cambian los años.
-    const anioEgreso = patch.anioEgreso !== undefined ? patch.anioEgreso : anterior.anioEgreso;
-    const anioTitulacion = patch.anioTitulacion !== undefined ? patch.anioTitulacion : anterior.anioTitulacion;
-    const nEgreso = anioEgreso == null ? NaN : Number(anioEgreso);
-    const nTitulacion = anioTitulacion == null ? NaN : Number(anioTitulacion);
-    if (Number.isFinite(nEgreso) && Number.isFinite(nTitulacion) && nTitulacion >= nEgreso) {
-      patch.tiempoEgresoTitulacionMeses = (nTitulacion - nEgreso) * 12;
-    }
-
     patch.actualizadoEn = new Date();
 
     const [actualizada] = await db
@@ -522,7 +563,13 @@ export async function PATCH(req: NextRequest) {
     });
 
     return NextResponse.json(actualizada);
-  } catch (e) {
+  } catch (e: unknown) {
+    if ((e as { code?: string })?.code === "23505") {
+      return NextResponse.json(
+        { error: "Ya existe otro registro con esa cédula o correo electrónico." },
+        { status: 409 }
+      );
+    }
     return errorInterno(e, "api/personas PATCH");
   }
 }
@@ -579,49 +626,31 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    const activas = await db
-      .select({
-        id: personas.id,
-        nombresApellidos: personas.nombresApellidos,
-        cedulaIdentidad: personas.cedulaIdentidad,
-      })
+    const encontradas = await db
+      .select()
       .from(personas)
-      .where(and(inArray(personas.id, idsUnicos), eq(personas.activo, true)));
+      .where(inArray(personas.id, idsUnicos));
 
-    if (!activas.length) {
+    if (!encontradas.length) {
       return NextResponse.json(
-        { error: "No se encontraron registros activos para dar de baja" },
+        { error: "No se encontraron registros para eliminar" },
         { status: 404 }
       );
     }
 
-    const idsAfectar = activas.map((p) => p.id);
+    const idsAfectar = encontradas.map((p) => p.id);
+    const cisAfectados = encontradas.map((p) => p.cedulaIdentidad);
     const idAdmin = sesion?.rol === "admin" || sesion?.rol === "KARDEX" ? sesion.sub : null;
-    const ahora = new Date();
-
-    const afectadas = await db
-      .update(personas)
-      .set({
-        activo: false,
-        eliminadoEn: ahora,
-        eliminadoPor: idAdmin,
-        motivoBaja: motivoLimpio,
-        actualizadoEn: ahora,
-      })
-      .where(and(inArray(personas.id, idsAfectar), eq(personas.activo, true)))
-      .returning({
-        id: personas.id,
-        nombresApellidos: personas.nombresApellidos,
-        cedulaIdentidad: personas.cedulaIdentidad,
-      });
 
     await Promise.all(
-      afectadas.map((p) => revocarSesionesDePersona(p.id, "Baja lógica masiva del registro"))
+      encontradas.map((p) => revocarSesionesDePersona(p.id, "Eliminación masiva del registro"))
     );
+
+    await eliminarPersonasConArchivos(idsAfectar, cisAfectados);
 
     invalidarCacheDashboard();
 
-    const resumenNombres = afectadas
+    const resumenNombres = encontradas
       .slice(0, 10)
       .map((p) => `${p.nombresApellidos} (${p.cedulaIdentidad})`)
       .join(", ");
@@ -629,23 +658,28 @@ export async function DELETE(req: NextRequest) {
     await registrarAuditoria({
       accion: "eliminar",
       entidad: "personas",
-      entidadId: afectadas[0]?.id ?? null,
+      entidadId: encontradas[0]?.id ?? null,
       idUsuario: idAdmin,
-      detalles: `Baja lógica masiva (${afectadas.length} registros): ${resumenNombres}${afectadas.length > 10 ? "…" : ""} · motivo: ${motivoLimpio}`,
-      datosAnteriores: { activo: true, ids: afectadas.map((p) => p.id) },
+      detalles: `Eliminación masiva (${encontradas.length} registros): ${resumenNombres}${encontradas.length > 10 ? "…" : ""} · motivo: ${motivoLimpio}`,
+      datosAnteriores: encontradas.map((p) => ({
+        id: p.id,
+        ci: p.cedulaIdentidad,
+        nombresApellidos: p.nombresApellidos,
+        tipo: p.tipo,
+      })),
       datosNuevos: {
-        activo: false,
-        cantidad: afectadas.length,
-        ids: afectadas.map((p) => p.id),
-        motivoBaja: motivoLimpio,
+        eliminado: true,
+        cantidad: encontradas.length,
+        ids: idsAfectar,
+        motivo: motivoLimpio,
       },
       req,
     });
 
     return NextResponse.json({
       ok: true,
-      eliminados: afectadas.length,
-      ids: afectadas.map((p) => p.id),
+      eliminados: encontradas.length,
+      ids: idsAfectar,
     });
   } catch (e) {
     return errorInterno(e, "api/personas DELETE");

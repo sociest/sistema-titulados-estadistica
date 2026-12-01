@@ -33,7 +33,7 @@ echo "GET /api/dashboard => $CODE"
 
 echo ""
 echo "--- 6. LOGIN: attempt with no seed data ---"
-BODY='{"ci":"adm@gen.bo","password":"adm","turnstileToken":""}'
+BODY='{"ci":"admin@gen.bo","password":"admin123","turnstileToken":""}'
 RESP=$(curl -s -c "$COOKIE_JAR" -X POST "$BASE/api/auth/login" \
   -H "Content-Type: application/json" \
   -H "Origin: $BASE" \
@@ -51,7 +51,7 @@ echo "POST /api/auth/login (wrong) => $RESP"
 
 echo ""
 echo "--- 8. CSRF check: POST without Origin (should be 403) ---"
-BODY='{"ci":"adm@gen.bo","password":"adm","turnstileToken":""}'
+BODY='{"ci":"admin@gen.bo","password":"admin123","turnstileToken":""}'
 RESP=$(curl -s -X POST "$BASE/api/auth/login" \
   -H "Content-Type: application/json" \
   --data-raw "$BODY" -w "\nHTTP_CODE:%{http_code}")

@@ -202,28 +202,52 @@ class Canal {
   }
 }
 
-function conectar(o: OpcionesSmtp): Promise<net.Socket> {
+function conectar(o: OpcionesSmtp, timeoutMs: number): Promise<net.Socket> {
   return new Promise((ok, fallo) => {
+    let resuelto = false;
+    const alError = (err: Error) => {
+      if (resuelto) return;
+      resuelto = true;
+      fallo(err);
+    };
     const alConectar = (s: net.Socket) => {
-      s.removeListener("error", fallo);
+      if (resuelto) return;
+      resuelto = true;
+      s.setTimeout(0);
+      s.removeListener("error", alError);
       ok(s);
     };
     const socket = o.secure
       ? tls.connect({ host: o.host, port: o.port, servername: o.host }, () => alConectar(socket))
       : net.connect({ host: o.host, port: o.port }, () => alConectar(socket));
-    socket.once("error", fallo);
+    socket.setTimeout(timeoutMs, () => {
+      socket.destroy(new Error("Tiempo de espera agotado al conectar con el servidor SMTP"));
+    });
+    socket.once("error", alError);
   });
 }
 
-function actualizarATls(canal: Canal, host: string): Promise<void> {
+function actualizarATls(canal: Canal, host: string, timeoutMs: number): Promise<void> {
   return new Promise((ok, fallo) => {
+    let resuelto = false;
+    const alError = (err: Error) => {
+      if (resuelto) return;
+      resuelto = true;
+      fallo(err);
+    };
     canal.soltar();
     const seguro = tls.connect({ socket: canal.socket, servername: host }, () => {
-      seguro.removeListener("error", fallo);
+      if (resuelto) return;
+      resuelto = true;
+      seguro.setTimeout(0);
+      seguro.removeListener("error", alError);
       canal.usar(seguro);
       ok();
     });
-    seguro.once("error", fallo);
+    seguro.setTimeout(timeoutMs, () => {
+      seguro.destroy(new Error("Tiempo de espera agotado al iniciar TLS con el servidor SMTP"));
+    });
+    seguro.once("error", alError);
   });
 }
 
@@ -234,7 +258,7 @@ export async function enviarPorSmtp(opciones: OpcionesSmtp, mensaje: MensajeSmtp
   const destino = direccionSegura(mensaje.to);
   const crudo = construirMensaje(mensaje, destino);
 
-  const socket = await conectar(opciones);
+  const socket = await conectar(opciones, timeoutMs);
   const canal = new Canal(socket, timeoutMs);
 
   try {
@@ -247,7 +271,7 @@ export async function enviarPorSmtp(opciones: OpcionesSmtp, mensaje: MensajeSmtp
 
     if (!opciones.secure && ofrece("STARTTLS")) {
       await canal.comando("STARTTLS", [220]);
-      await actualizarATls(canal, opciones.host);
+      await actualizarATls(canal, opciones.host, timeoutMs);
       ehlo = await canal.comando(`EHLO ${nombreLocal}`, [250]);
     } else if (!opciones.secure && opciones.user) {
       throw new Error("El servidor SMTP no ofrece STARTTLS: no se envían credenciales sin cifrar");

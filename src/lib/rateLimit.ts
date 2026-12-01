@@ -107,9 +107,14 @@ export function registrarIntento(ip: string, identificador: string): void {
   }
 }
 
-/** Limpia solo el contador del par (IP + identificador) tras un login exitoso. */
+/** Limpia el contador del par (IP + identificador) y el del identificador tras un login exitoso. */
 export function limpiarIntentos(ip: string, identificador: string): void {
-  REGISTROS.delete(`ip_id:${ip.slice(0, 45)}:${identificador.slice(0, 160)}`);
+  const idNorm = identificador.trim().slice(0, 160);
+  REGISTROS.delete(`ip_id:${ip.slice(0, 45)}:${idNorm}`);
+  if (idNorm) {
+    REGISTROS.delete(`id:${idNorm}`);
+    REGISTROS.delete(`id:${idNorm.toLowerCase()}`);
+  }
 }
 
 /** Solo para pruebas. */

@@ -27,9 +27,6 @@ type Crud = {
   nombresApellidos: string;
   cedulaIdentidad: string;
   genero: "MASCULINO" | "FEMENINO" | "PREFIERO_NO_DECIR";
-  semestreIngreso: string | null;
-  semestreEgreso: string | null;
-  anioEgreso: number | null;
   anioTitulacion: number | null;
   modalidadTitulacion: any;
   areaEspecializacion: string | null;
@@ -63,9 +60,6 @@ export function filaACrud(f: Record<string, string>): Crud {
     nombresApellidos: f.nombres_apellidos,
     cedulaIdentidad: f.cedula_identidad.replace(/[^0-9]/g, ""),
     genero: (f.genero || "PREFIERO_NO_DECIR") as Crud["genero"],
-    semestreIngreso: s2(f.semestre_ingreso),
-    semestreEgreso: s2(f.semestre_egreso),
-    anioEgreso: n2(f.anio_egreso),
     anioTitulacion: n2(f.anio_titulacion),
     modalidadTitulacion: s2(f.modalidad_titulacion),
     areaEspecializacion: s2(f.area_especializacion),

@@ -50,9 +50,9 @@ function construirFiltros(searchParams: URLSearchParams) {
     if (modalidadValida) conds.push(eq(personas.modalidadTitulacion, modalidadValida));
   }
   if (anioMin !== null && Number.isFinite(anioMin))
-    conds.push(sql`coalesce(${personas.anioTitulacion}, ${personas.anioEgreso}) >= ${anioMin}`);
+    conds.push(sql`(${personas.tipo} = 'EGRESADO' OR ${personas.anioTitulacion} >= ${anioMin})`);
   if (anioMax !== null && Number.isFinite(anioMax))
-    conds.push(sql`coalesce(${personas.anioTitulacion}, ${personas.anioEgreso}) <= ${anioMax}`);
+    conds.push(sql`(${personas.tipo} = 'EGRESADO' OR ${personas.anioTitulacion} <= ${anioMax})`);
 
   const where: Cond = conds.length ? and(...conds) : undefined;
   return { where, hayFiltros: conds.length > filtrosUsuario };
@@ -93,7 +93,15 @@ export async function GET(request: NextRequest) {
         else ${personas.sectorTrabajo}::text end, 'NO_ESPECIFICADO')`;
     const exprCiudad = sql<string>`coalesce(nullif(trim(${personas.ciudadRegionTrabajo}), ''), 'No especificado')`;
 
-    const [kpis, anios, sectores, geos, cohortes, modalidades, motivos] = await Promise.all([
+    const exprIntencion = sql<string>`case
+      when ${personas.planeaTitularse} = 'SI' and ${personas.inicioProcesoTitulacion} = 'SI' then 'En trámite de titulación'
+      when ${personas.planeaTitularse} = 'SI' then 'Planea titularse (sin iniciar)'
+      when ${personas.planeaTitularse} = 'NO' then 'No planea titularse'
+      when ${personas.planeaTitularse} = 'NO_SABE' then 'Aún no decide'
+      else 'Sin especificar'
+    end`;
+
+    const [kpis, anios, sectores, geos, cohortes, modalidades, motivos, intencionEgresados] = await Promise.all([
       db
         .select({
           tipo: personas.tipo,
@@ -102,22 +110,22 @@ export async function GET(request: NextRequest) {
           enEstadistica: sql<number>`count(*) filter (where ${personas.estadoLaboral} in ('EMPLEADO','INDEPENDIENTE') and ${personas.trabajaEnEstadistica} is true)::int`,
           promEgresoTitulacion: sql<number>`coalesce(round(avg(${personas.tiempoEgresoTitulacionMeses})::numeric, 2), 0)::float`,
           promInsercion: sql<number>`coalesce(round(avg(${personas.tiempoInsercionLaboralMeses})::numeric, 2), 0)::float`,
-          anioMin: sql<number>`min(coalesce(${personas.anioTitulacion}, ${personas.anioEgreso}))::int`,
-          anioMax: sql<number>`max(coalesce(${personas.anioTitulacion}, ${personas.anioEgreso}))::int`,
+          anioMin: sql<number>`min(${personas.anioTitulacion})::int`,
+          anioMax: sql<number>`max(${personas.anioTitulacion})::int`,
         })
         .from(personas)
         .where(where)
         .groupBy(personas.tipo),
       db
         .select({
-          anio: sql<number>`coalesce(${personas.anioTitulacion}, ${personas.anioEgreso})::int`,
+          anio: sql<number>`${personas.anioTitulacion}::int`,
           tipo: personas.tipo,
           n: sql<number>`count(*)::int`,
         })
         .from(personas)
-        .where(and(where, sql`coalesce(${personas.anioTitulacion}, ${personas.anioEgreso}) is not null`))
+        .where(and(where, sql`${personas.anioTitulacion} is not null`))
         .groupBy(
-          sql`coalesce(${personas.anioTitulacion}, ${personas.anioEgreso})`,
+          personas.anioTitulacion,
           personas.tipo
         )
         .orderBy(sql`1`),
@@ -143,15 +151,17 @@ export async function GET(request: NextRequest) {
         .orderBy(sql`3 desc`),
       db
         .select({
-          cohorte: sql<string>`coalesce(nullif(trim(${personas.semestreIngreso}), ''), 'No registrado')`,
-          titulados: sql<number>`count(*) filter (where ${personas.tipo} = 'TITULADO')::int`,
-          egresados: sql<number>`count(*) filter (where ${personas.tipo} = 'EGRESADO')::int`,
+          cohorte: sql<string>`${personas.anioTitulacion}::text`,
+          titulados: sql<number>`count(*)::int`,
+          egresados: sql<number>`0::int`,
           total: sql<number>`count(*)::int`,
+          empleados: sql<number>`count(*) filter (where ${personas.estadoLaboral} in ('EMPLEADO','INDEPENDIENTE'))::int`,
+          enEstadistica: sql<number>`count(*) filter (where ${personas.estadoLaboral} in ('EMPLEADO','INDEPENDIENTE') and ${personas.trabajaEnEstadistica} is true)::int`,
         })
         .from(personas)
-        .where(where)
-        .groupBy(sql`1`)
-        .orderBy(sql`1`),
+        .where(and(where, eq(personas.tipo, "TITULADO"), sql`${personas.anioTitulacion} is not null`))
+        .groupBy(personas.anioTitulacion)
+        .orderBy(sql`${personas.anioTitulacion} desc`),
       db
         .select({
           modalidad: sql<string>`coalesce(${personas.modalidadTitulacion}::text, 'Sin especificar')`,
@@ -169,6 +179,15 @@ export async function GET(request: NextRequest) {
         .from(personas)
         .where(and(where, eq(personas.tipo, "EGRESADO"), sql`${personas.motivoNoTitulacion} is not null`))
         .groupBy(sql`1`)
+        .orderBy(sql`2 desc`),
+      db
+        .select({
+          categoria: exprIntencion,
+          cantidad: sql<number>`count(*)::int`,
+        })
+        .from(personas)
+        .where(and(where, eq(personas.tipo, "EGRESADO")))
+        .groupBy(exprIntencion)
         .orderBy(sql`2 desc`),
     ]);
 
@@ -245,6 +264,7 @@ export async function GET(request: NextRequest) {
       tablaCohortes: cohortes,
       seriesModalidades: modalidades,
       seriesMotivosNoTitulacion: motivos,
+      seriesIntencionEgresados: intencionEgresados,
       rangoAnios: { min: anioMinGlobal, max: anioMaxGlobal },
       privacidad: { modelo: "agregados sin datos identificativos", umbralK: null },
     };

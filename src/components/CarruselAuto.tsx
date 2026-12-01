@@ -34,6 +34,7 @@ export interface SlideItem {
 export default function CarruselAuto({ items }: { items: SlideItem[] }) {
   const [indice, setIndice] = useState(0);
   const [pausa, setPausa] = useState(false);
+  const [erroresImagen, setErroresImagen] = useState<Record<string, boolean>>({});
   const visible = useRef(true);
   const total = items.length;
 
@@ -51,11 +52,14 @@ export default function CarruselAuto({ items }: { items: SlideItem[] }) {
     return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
 
+  if (total === 0) return null;
+
   // Corrección por si la lista se acorta con la carga (índice fuera de rango).
   const i = Math.min(indice, total - 1);
   const actual = items[i]!;
   const esConvocatoria = actual.tipo === "convocatoria";
   const esHito = actual.tipo === "hito";
+  const mostrarImagen = Boolean(actual.imagenUrl) && !erroresImagen[String(actual.key)];
 
   const chipIcono = esHito ? <History className="h-3 w-3" /> : esConvocatoria ? <Megaphone className="h-3 w-3" /> : <Newspaper className="h-3 w-3" />;
 
@@ -66,11 +70,14 @@ export default function CarruselAuto({ items }: { items: SlideItem[] }) {
       onMouseLeave={() => setPausa(false)}
     >
       <div className="relative h-[340px] sm:h-[400px]">
-        {actual.imagenUrl ? (
+        {mostrarImagen ? (
           <img
             key={String(actual.key)}
-            src={actual.imagenUrl}
+            src={actual.imagenUrl!}
             alt={actual.titulo}
+            onError={() =>
+              setErroresImagen((prev) => ({ ...prev, [String(actual.key)]: true }))
+            }
             className="absolute inset-0 h-full w-full object-cover animate-[fadeIn_.6s_ease]"
           />
         ) : (

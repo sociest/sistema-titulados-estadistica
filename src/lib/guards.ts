@@ -74,6 +74,8 @@ export async function exigirKardex(
   return null;
 }
 
+const cacheSesionPorReq = new WeakMap<object, Promise<Sesion | null>>();
+
 /**
  * Segunda capa de la revocación (decisión D2).
  *
@@ -82,20 +84,29 @@ export async function exigirKardex(
  * criptográficamente válido hasta que expira, así que aquí se consulta la fila de
  * `sesiones` antes de dar por buena la sesión. La consulta es por el SHA-256 del token
  * (columna indexada y única), no por un escaneo de la tabla.
+ * Se memoiza por instancia de `req` (WeakMap) para evitar consultas repetidas en una misma petición.
  */
-export async function leerSesionVigente(
+export function leerSesionVigente(
   req: Parameters<typeof leerSesionDeRequest>[0]
 ): Promise<Sesion | null> {
-  const sesion = await leerSesionDeRequest(req);
-  if (!sesion) return null;
+  const existente = cacheSesionPorReq.get(req);
+  if (existente) return existente;
 
-  const token = req.cookies.get(NOMBRE_COOKIE)?.value;
-  if (!token) return null;
+  const promesa = (async (): Promise<Sesion | null> => {
+    const sesion = await leerSesionDeRequest(req);
+    if (!sesion) return null;
 
-  const { sesionEstaVigente } = await import("./sesiones");
-  if (await sesionEstaVigente(token)) return sesion;
+    const token = req.cookies.get(NOMBRE_COOKIE)?.value;
+    if (!token) return null;
 
-  return null;
+    const { sesionEstaVigente } = await import("./sesiones");
+    if (await sesionEstaVigente(token)) return sesion;
+
+    return null;
+  })();
+
+  cacheSesionPorReq.set(req, promesa);
+  return promesa;
 }
 
 /** Admin, o bien el propio titular de la persona indicada por `ci`. */

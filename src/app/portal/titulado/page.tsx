@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { validarSectorOtro } from "@/lib/sectorOtro";
 import AvisoProteccionDatos from "@/components/AvisoProteccionDatos";
+import InfoTooltip from "@/components/InfoTooltip";
 
 type CarreraForm = { carrera?: string; universidad?: string; facultad?: string; grados?: string };
 const CAMPOS_CARRERA = [
@@ -67,7 +68,7 @@ export default function TituladoPortal() {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     const payload: any = {};
-    ["correoElectronico","telefono","redesSociales","ciudadRegionTrabajo","estadoLaboral","sectorTrabajo","ocupacionCargo","observaciones","tiempoInsercionLaboralMeses"].forEach(k=> payload[k]=fd.get(k));
+    ["correoElectronico","telefono","redesSociales","ciudadRegionTrabajo","estadoLaboral","sectorTrabajo","ocupacionCargo","observaciones","tiempoEgresoTitulacionMeses","tiempoInsercionLaboralMeses"].forEach(k=> payload[k]=fd.get(k));
     if (payload.sectorTrabajo === "") payload.sectorTrabajo = null;
     payload.trabajaEnEstadistica = fd.get("trabajaEnEstadistica")==="SI";
     payload.nivelEstudio = nivelEstudio || null;
@@ -137,17 +138,30 @@ export default function TituladoPortal() {
   const K = "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-not-allowed border-slate-200 dark:border-slate-700";
   return (
     <div className="max-w-3xl mx-auto p-6 space-y-4">
-      <div className="bg-emerald-50 dark:bg-emerald-950 border border-emerald-200 dark:border-emerald-900 rounded-xl p-3 text-xs"><b>Formulario Titulado</b></div>
       {/* El aviso va ANTES de los campos: informar después de que la persona ya entregó
           sus datos no cumple el deber de información previa del Art. 22.f de la Ley 1405. */}
       <AvisoProteccionDatos />
       <form onSubmit={onSave} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
-        <h1 className="font-black text-lg text-slate-900 dark:text-white">Registro de Titulado — {data.nombresApellidos}</h1>
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+              Portal del Titulado
+            </span>
+            <h1 className="font-black text-lg text-slate-900 dark:text-white flex items-center gap-2">
+              {data.nombresApellidos}
+              <InfoTooltip
+                align="left"
+                side="bottom"
+                title="Datos académicos (Kardex)"
+                content="Los campos bloqueados provienen del registro oficial de Kardex. Si detecta un error en su año, modalidad o nombre, solicite su corrección a la Carrera."
+              />
+            </h1>
+          </div>
+        </div>
         <div className="grid sm:grid-cols-2 gap-3">
           <label className={lbl}>Nombres y apellidos<input value={data.nombresApellidos} disabled className={`w-full mt-1 border rounded-lg px-2 py-2 text-sm ${K}`} /></label>
           <label className={lbl}>Cédula de identidad<input value={data.cedulaIdentidad} disabled className={`w-full mt-1 border rounded-lg px-2 py-2 text-sm ${K}`} /></label>
           <label className={lbl}>Género<input value={data.genero} disabled className={`w-full mt-1 border rounded-lg px-2 py-2 text-sm ${K}`} /></label>
-          <label className={lbl}>Semestre egreso<input value={data.semestreEgreso||""} disabled className={`w-full mt-1 border rounded-lg px-2 py-2 text-sm ${K}`} /></label>
           <label className={lbl}>Año titulación<input value={data.anioTitulacion||""} disabled className={`w-full mt-1 border rounded-lg px-2 py-2 text-sm ${K}`} /></label>
           <label className={lbl}>Modalidad titulación<input value={data.modalidadTitulacion||""} disabled className={`w-full mt-1 border rounded-lg px-2 py-2 text-sm ${K}`} /></label>
           <label className={lbl}>Área especialización<input value={data.areaEspecializacion||""} disabled className={`w-full mt-1 border rounded-lg px-2 py-2 text-sm ${K}`} /></label>
@@ -169,7 +183,8 @@ export default function TituladoPortal() {
           <label className="text-xs font-bold sm:col-span-2 text-slate-700 dark:text-slate-300">Ocupación / cargo actual<input name="ocupacionCargo" defaultValue={data.ocupacionCargo||""} className={input} /></label>
           <label className={lbl}>Ciudad / región donde trabaja<input name="ciudadRegionTrabajo" defaultValue={data.ciudadRegionTrabajo||""} className={input} /></label>
           <label className={lbl}>Trabaja en Estadística<select name="trabajaEnEstadistica" defaultValue={data.trabajaEnEstadistica?"SI":"NO"} className={input}><option value="SI">Sí</option><option value="NO">No</option></select></label>
-          <label className={lbl}>Tiempo inserción laboral (meses)<input name="tiempoInsercionLaboralMeses" type="number" defaultValue={data.tiempoInsercionLaboralMeses||""} className={input} /></label>
+          <label className={lbl}>Tiempo proceso egreso → titulación (meses)<input name="tiempoEgresoTitulacionMeses" type="number" min={0} max={600} defaultValue={data.tiempoEgresoTitulacionMeses ?? ""} className={input} /></label>
+          <label className={lbl}>Tiempo inserción laboral (meses)<input name="tiempoInsercionLaboralMeses" type="number" min={0} max={600} defaultValue={data.tiempoInsercionLaboralMeses ?? ""} className={input} /></label>
           <label className={lbl}>Grado
             <select name="nivelEstudio" value={nivelEstudio} onChange={(e)=>setNivelEstudio(e.target.value)} required className={input}>
               <option value="">Seleccione</option>
@@ -228,7 +243,7 @@ export default function TituladoPortal() {
               </fieldset>
             )}
           </div>
-          <label className="text-xs font-bold sm:col-span-2 text-slate-700 dark:text-slate-300">Ayúdanos con tus sugerencias y observaciones sobre la página<textarea name="observaciones" defaultValue={data.observaciones||""} rows={3} className={input} /></label>
+          <label className="text-xs font-bold sm:col-span-2 text-slate-700 dark:text-slate-300">Ayúdanos con tus sugerencias y observaciones sobre la página (opcional)<textarea name="observaciones" defaultValue={data.observaciones||""} rows={3} className={input} /></label>
         </div>
         {msg && (
           <div

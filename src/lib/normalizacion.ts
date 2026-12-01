@@ -126,20 +126,9 @@ export function normalizarModalidad(valor: unknown): ModalidadOficial | string {
   return DICCIONARIO_MODALIDAD[clave] ?? aMayusculasLimpias(bruto);
 }
 
-/** Normaliza semestre de ingreso/egreso ("I/2016", "2018", etc.) en MAYÚSCULAS limpias. */
-export function normalizarSemestre(valor: unknown): string | null {
-  if (valor === null || valor === undefined) return null;
-  const bruto = String(valor).trim();
-  if (!bruto) return null;
-  return aMayusculasLimpias(bruto);
-}
-
 export interface PersonaCompletitud {
   tipo: string;
   genero?: string | null;
-  semestreIngreso?: string | null;
-  semestreEgreso?: string | null;
-  anioEgreso?: number | null;
   anioTitulacion?: number | null;
   modalidadTitulacion?: string | null;
 }
@@ -151,9 +140,6 @@ export interface PersonaCompletitud {
 export function camposFaltantesPersona(p: PersonaCompletitud): string[] {
   const faltantes: string[] = [];
   if (!p.genero || p.genero === "PREFIERO_NO_DECIR") faltantes.push("Género");
-  if (!p.semestreIngreso || String(p.semestreIngreso).trim() === "") faltantes.push("Semestre ingreso");
-  if (!p.semestreEgreso || String(p.semestreEgreso).trim() === "") faltantes.push("Semestre egreso");
-  if (p.anioEgreso === null || p.anioEgreso === undefined) faltantes.push("Año egreso");
 
   if (p.tipo === "TITULADO") {
     if (p.anioTitulacion === null || p.anioTitulacion === undefined) faltantes.push("Año titulación");

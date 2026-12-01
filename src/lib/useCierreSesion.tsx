@@ -256,7 +256,7 @@ export function useCierreSesion() {
     setTimeout(async () => {
       await logout();
       router.replace("/login");
-    }, 1300);
+    }, 300);
   };
 
   const contenidoOverlay = (

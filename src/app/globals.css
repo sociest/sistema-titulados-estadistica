@@ -134,12 +134,14 @@ html[data-palette="noche3"] nav {
   border-color: var(--nav-border) !important;
 }
 
-/* Hovers y links con mayor contraste - sin chocar KPIs */
-a {
-  transition: color 150ms, background-color 150ms, opacity 150ms;
-}
-a:hover {
-  color: var(--link-hover);
+/* Hovers y links con mayor contraste - sin pisar enlaces con estilo de botón */
+@layer base {
+  a {
+    transition: color 150ms, background-color 150ms, opacity 150ms;
+  }
+  a:not([class*="bg-"]):hover {
+    color: var(--link-hover);
+  }
 }
 nav a:not([data-nav-cta]):hover, footer a:hover {
   color: #fff !important;
@@ -330,4 +332,28 @@ html.dark {
 @keyframes fadeIn {
   from { opacity: 0; transform: scale(1.03); }
   to { opacity: 1; transform: scale(1); }
+}
+
+/* ── Slicer / barra lateral derecha visible para tablas desplazables ── */
+.tabla-scroll-slicer {
+  scrollbar-gutter: stable;
+  scrollbar-width: auto;
+  scrollbar-color: #64748b transparent;
+}
+.tabla-scroll-slicer::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+.tabla-scroll-slicer::-webkit-scrollbar-track {
+  background: rgba(148, 163, 184, 0.14);
+  border-radius: 9999px;
+}
+.tabla-scroll-slicer::-webkit-scrollbar-thumb {
+  background-color: #64748b;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+.tabla-scroll-slicer::-webkit-scrollbar-thumb:hover {
+  background-color: #334155;
 }

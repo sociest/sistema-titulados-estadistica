@@ -95,8 +95,8 @@ function VerificarPanel() {
             </div>
             <p className="text-sm leading-relaxed mb-4">{mensaje}</p>
             <p className="text-xs text-[var(--muted)] leading-relaxed mb-6">
-              Puede cerrar esta ventana. Para recibir avisos cuando su registro sea
-              validado, vuelva a entrar con su número de cédula.
+              Su correo ya fue confirmado. Podrá iniciar sesión cuando la Carrera de
+              Estadística valide su solicitud de registro.
             </p>
           </>
         )}

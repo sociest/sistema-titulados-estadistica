@@ -14,8 +14,8 @@ export default function KpisEgresadosPage() {
             <span className="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center"><Users className="w-7 h-7" /></span>
             Indicadores de <span className="text-amber-300">Egresados</span>
           </h1>
-          <p className="mt-3 text-blue-100 max-w-2xl text-sm sm:text-base">
-            Información secundaria — total de egresados, tasa de empleabilidad y tiempo promedio de inserción laboral.
+          <p className="mt-2.5 text-blue-100 max-w-2xl text-sm">
+            Indicadores agregados de empleabilidad, inserción laboral y avance hacia la titulación.
           </p>
         </div>
       </section>
