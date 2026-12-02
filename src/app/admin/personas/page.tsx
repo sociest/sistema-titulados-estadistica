@@ -35,6 +35,7 @@ interface Persona {
   nombresApellidos: string;
   cedulaIdentidad: string;
   genero: "MASCULINO" | "FEMENINO" | "PREFIERO_NO_DECIR";
+  anioEgreso: number | null;
   anioTitulacion: number | null;
   modalidadTitulacion: string | null;
   areaEspecializacion: string | null;
@@ -83,6 +84,7 @@ const FORM_VACIO: FormState = {
   nombresApellidos: "",
   cedulaIdentidad: "",
   genero: "",
+  anioEgreso: "",
   anioTitulacion: "",
   modalidadTitulacion: "",
   areaEspecializacion: "",
@@ -335,6 +337,7 @@ export default function AdminPersonasPage() {
       nombresApellidos: p.nombresApellidos,
       cedulaIdentidad: p.cedulaIdentidad,
       genero: p.genero === "PREFIERO_NO_DECIR" ? "" : p.genero,
+      anioEgreso: p.anioEgreso != null ? String(p.anioEgreso) : "",
       anioTitulacion: p.anioTitulacion != null ? String(p.anioTitulacion) : "",
       modalidadTitulacion: p.modalidadTitulacion ?? "",
       areaEspecializacion: p.areaEspecializacion ?? "",
@@ -864,7 +867,9 @@ export default function AdminPersonasPage() {
                         </>
                       ) : (
                         <>
-                          <p className="font-medium text-slate-500 dark:text-slate-400">Pendiente</p>
+                          <p className="font-medium text-slate-500 dark:text-slate-400">
+                            {p.anioEgreso != null ? `Egreso ${p.anioEgreso}` : "Pendiente"}
+                          </p>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">
                             {p.planeaTitularse === "SI" ? "Planea titularse"
                               : p.planeaTitularse === "NO_SABE" ? "No sabe"
@@ -1093,6 +1098,12 @@ export default function AdminPersonasPage() {
                     Situación de titulación
                   </h3>
                   <div className="grid sm:grid-cols-2 gap-3">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Año de egreso
+                      <input type="number" value={txt(form, "anioEgreso")} onChange={(e) => set("anioEgreso", e.target.value)} className={inp} />
+                      {err("anioEgreso") && <span className={errMsg}>{err("anioEgreso")}</span>}
+                    </label>
+
                     <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
                       ¿Planea titularse?
                       <select value={txt(form, "planeaTitularse")} onChange={(e) => {

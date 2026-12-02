@@ -311,6 +311,31 @@ export function generarReportePdf(datos: DatosReporte): Promise<Buffer> {
       }
     }
 
+    // ── Egresados por año de egreso (exclusiva Egresados / Comparativo) ───────
+    if (datos.vista !== "TITULADOS") {
+      const porAnioEgresados = datos.porAnio.filter((a) => a.egresados > 0);
+      if (porAnioEgresados.length) {
+        seccion("Egresados por año de egreso");
+        const maxEgr = Math.max(...porAnioEgresados.map((a) => a.egresados), 1);
+        const anchoBarrasEgr = ANCHO - 135;
+        tabla(
+          ["Año", "Egresados", "Distribución"],
+          [60, 75, anchoBarrasEgr],
+          porAnioEgresados.map((a) => [String(a.anio), String(a.egresados), " "]),
+          undefined,
+          (idx, yf) => {
+            const item = porAnioEgresados[idx];
+            if (!item) return;
+            const x = M + 60 + 75 + 4;
+            const w = anchoBarrasEgr - 32;
+            barra(doc, x, yf + 2.5, w, 9, item.egresados / maxEgr, AMBAR);
+            doc.fillColor("#475569").fontSize(7)
+              .text(`${((item.egresados / maxEgr) * 100).toFixed(0)}%`, x + w + 4, yf + 3, { lineBreak: false });
+          }
+        );
+      }
+    }
+
     // ── Situación e intención de titulación (exclusiva Egresados) ─────────────
     if (datos.vista !== "TITULADOS" && datos.intencionEgresados?.length) {
       seccion("Situación e intención de titulación (egresados)");

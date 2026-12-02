@@ -134,6 +134,10 @@ export const personas = pgTable(
     ultimoCurso: varchar("ultimocurso", { length: 200 }),
     genero: generoEnum("genero").notNull().default("PREFIERO_NO_DECIR"),
 
+    // Año de egreso (columna `anio_egreso` de plantillafinal.xlsx). Reincorporado en la
+    // migración 0014; NO reincorporar `semestre_ingreso` ni `semestre_egreso`.
+    anioEgreso: integer("anio_egreso"),
+
     // ── Campos Exclusivos de Titulados (Kardex 'K') ───────────────────────────
     anioTitulacion: integer("anio_titulacion"),
     modalidadTitulacion: modalidadTitulacionEnum("modalidad_titulacion"),
@@ -233,6 +237,7 @@ export const personas = pgTable(
     estadoLaboralIdx: index("idx_personas_estado_laboral").on(table.estadoLaboral),
     sectorTrabajoIdx: index("idx_personas_sector_trabajo").on(table.sectorTrabajo),
     anioTitulacionIdx: index("idx_personas_anio_titulacion").on(table.anioTitulacion),
+    anioEgresoIdx: index("idx_personas_anio_egreso").on(table.anioEgreso),
     ciudadIdx: index("idx_personas_ciudad").on(table.ciudadRegionTrabajo),
     activoIdx: index("idx_personas_activo").on(table.activo),
   })

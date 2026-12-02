@@ -350,21 +350,27 @@ export default function PublicDashboard({ vista: vistaFija }: { vista?: "TITULAD
         </div>
       )}
 
-      <div className={`grid grid-cols-1 ${vista === "TITULADOS" ? "lg:grid-cols-2" : ""} gap-6`}>
-        {vista === "TITULADOS" && (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {(
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-bold flex items-center gap-2 text-slate-900 dark:text-white">
                 <BarChart3 className="w-5 h-5 text-blue-800 dark:text-blue-400 shrink-0" />
-                Titulados por Gestión
+                {vista === "TITULADOS" ? "Titulados por Gestión" : "Egresados por Año de Egreso"}
               </h2>
               <InfoTooltip
                 align="right"
-                content="Cantidad de profesionales titulados agrupados por año de titulación registrado en Kardex."
+                content={
+                  vista === "TITULADOS"
+                    ? "Cantidad de profesionales titulados agrupados por año de titulación registrado en Kardex."
+                    : "Cantidad de egresados agrupados por su año de egreso registrado."
+                }
               />
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Distribución por año de titulación
+              {vista === "TITULADOS"
+                ? "Distribución por año de titulación"
+                : "Distribución por año de egreso"}
             </p>
             <div className="h-64 mt-2">
               <ResponsiveContainer width="100%" height="100%">
@@ -375,9 +381,9 @@ export default function PublicDashboard({ vista: vistaFija }: { vista?: "TITULAD
                   <Tooltip {...estilosTooltip(oscuro, 15)} />
                   <Legend wrapperStyle={{ color: ejes.textoEje }} />
                   <Bar
-                    dataKey="titulados"
-                    name="Titulados"
-                    fill={oscuro ? "#3b82f6" : "#1e3a8a"}
+                    dataKey={vista === "TITULADOS" ? "titulados" : "egresados"}
+                    name={vista === "TITULADOS" ? "Titulados" : "Egresados"}
+                    fill={oscuro ? (vista === "TITULADOS" ? "#3b82f6" : "#f59e0b") : (vista === "TITULADOS" ? "#1e3a8a" : "#d97706")}
                     radius={[4, 4, 0, 0]}
                   />
                 </BarChart>

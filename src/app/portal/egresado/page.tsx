@@ -178,6 +178,7 @@ export default function EgresadoPortal() {
           <label className={lbl}>Nombres y apellidos<input value={data.nombresApellidos} disabled className={`w-full mt-1 border rounded-lg px-2 py-2 text-sm ${K}`} /></label>
           <label className={lbl}>Cédula<input value={data.cedulaIdentidad} disabled className={`w-full mt-1 border rounded-lg px-2 py-2 text-sm ${K}`} /></label>
           <label className={lbl}>Género<input value={data.genero} disabled className={`w-full mt-1 border rounded-lg px-2 py-2 text-sm ${K}`} /></label>
+          <label className={lbl}>Año de egreso<input value={data.anioEgreso||""} disabled className={`w-full mt-1 border rounded-lg px-2 py-2 text-sm ${K}`} /></label>
         </div>
         
         <hr className="border-slate-200 dark:border-slate-800" />

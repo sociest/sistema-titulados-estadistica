@@ -35,6 +35,7 @@ interface OpcionConflicto {
     tipo: string;
     nombresApellidos: string;
     genero: string;
+    anioEgreso: number | null;
     anioTitulacion: number | null;
     modalidadTitulacion: string | null;
     correoElectronico: string | null;
@@ -589,6 +590,11 @@ export default function AdminImportarPage() {
                                 <>
                                   {" "}· Titulación: <b>{op.resumen.anioTitulacion ?? "—"}</b> · Modalidad:{" "}
                                   <b>{op.resumen.modalidadTitulacion || "—"}</b>
+                                </>
+                              )}
+                              {op.resumen.tipo === "EGRESADO" && (
+                                <>
+                                  {" "}· Egreso: <b>{op.resumen.anioEgreso ?? "—"}</b>
                                 </>
                               )}
                             </p>

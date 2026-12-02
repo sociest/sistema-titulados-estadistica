@@ -108,6 +108,7 @@ export async function GET(request: NextRequest) {
         "Cédula de Identidad (K)": r.cedulaIdentidad,
         "Nombres y Apellidos (K)": r.nombresApellidos,
         "Género (K)": r.genero,
+        "Año Egreso": r.anioEgreso || "—",
         "Año Titulación (K)": r.anioTitulacion || "—",
         "Modalidad Titulación (K)": r.modalidadTitulacion || "—",
         "Área de Especialización (K)": r.areaEspecializacion || "—",

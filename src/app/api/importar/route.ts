@@ -24,6 +24,7 @@ const MAPA: Record<string, string> = {
   nombres_apellidos: "nombresApellidos",
   cedula_identidad: "cedulaIdentidad",
   genero: "genero",
+  anio_egreso: "anioEgreso",
   anio_titulacion: "anioTitulacion",
   modalidad_titulacion: "modalidadTitulacion",
   area_especializacion: "areaEspecializacion",
@@ -213,6 +214,7 @@ export async function POST(req: NextRequest) {
           } else if (CAMPOS_UPPER.has(destino)) {
             normalizado[destino] = aMayusculasLimpias(strVal);
           } else if (
+            destino === "anioEgreso" ||
             destino === "anioTitulacion" ||
             destino === "tiempoEgresoTitulacionMeses" ||
             destino === "tiempoInsercionLaboralMeses"
@@ -280,6 +282,7 @@ export async function POST(req: NextRequest) {
           tipo: string;
           nombresApellidos: string;
           genero: string;
+          anioEgreso: number | null;
           anioTitulacion: number | null;
           modalidadTitulacion: string | null;
           correoElectronico: string | null;
@@ -315,6 +318,7 @@ export async function POST(req: NextRequest) {
             tipo: String(item.datos.tipo ?? ""),
             nombresApellidos: String(item.datos.nombresApellidos ?? ""),
             genero: String(item.datos.genero ?? ""),
+            anioEgreso: item.datos.anioEgreso ?? null,
             anioTitulacion: item.datos.anioTitulacion ?? null,
             modalidadTitulacion: item.datos.modalidadTitulacion ?? null,
             correoElectronico: item.datos.correoElectronico ?? null,

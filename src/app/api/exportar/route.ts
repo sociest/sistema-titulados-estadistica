@@ -18,6 +18,7 @@ const COLUMNAS_REPORTE = [
   "Cédula de Identidad (K)",
   "Nombres y Apellidos (K)",
   "Género (K)",
+  "Año Egreso",
   "Año Titulación (K)",
   "Modalidad Titulación (K)",
   "Área de Especialización (K)",
@@ -46,6 +47,7 @@ const ANCHOS_COLUMNAS = [
   { wch: 16 }, // CI
   { wch: 30 }, // Nombres
   { wch: 14 }, // Genero
+  { wch: 14 }, // Año Egreso
   { wch: 14 }, // Año Titulacion
   { wch: 22 }, // Modalidad
   { wch: 25 }, // Especializacion
@@ -75,6 +77,7 @@ function filaReporteArreglo(r: Persona, idx: number, fechaGeneracion: string): s
     sanearCeldaExportacion(r.cedulaIdentidad),
     sanearCeldaExportacion(r.nombresApellidos),
     sanearCeldaExportacion(r.genero),
+    sanearCeldaExportacion(r.anioEgreso || "—"),
     sanearCeldaExportacion(r.anioTitulacion || "—"),
     sanearCeldaExportacion(r.modalidadTitulacion || "—"),
     sanearCeldaExportacion(r.areaEspecializacion || "—"),

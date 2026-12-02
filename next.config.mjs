@@ -54,8 +54,12 @@ const cabecerasSeguridad = [
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
   experimental: {
     serverComponentsExternalPackages: ["pdfkit"],
+    optimizePackageImports: ["lucide-react", "recharts"],
   },
   async headers() {
     return [

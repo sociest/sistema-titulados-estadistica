@@ -129,6 +129,7 @@ const personaAdminBase = z.object({
       (v) => (v === null || v === undefined ? "" : normalizarGenero(v)),
       generoObligatorioEnum
     ),
+    anioEgreso: anio.optional(),
     anioTitulacion: anio.optional(),
     modalidadTitulacion: z.preprocess(
       (v) => {
@@ -259,6 +260,7 @@ export const personaAutogestionSchema = z
     ),
     redesSociales: textoOpcional(300),
     ciudadRegionTrabajo: textoOpcional(200),
+    anioEgreso: anio.optional(),
     nivelEstudio: enumOpcional(nivelEstudioEnum).optional(),
     realizoCursoUltimos3Anos: z.boolean().nullable().optional(),
     ultimoCurso: textoOpcional(200),
@@ -381,6 +383,7 @@ export const personaRegistroPublicoSchema = z
       .optional(),
 
     anioTitulacion: anio.optional(),
+    anioEgreso: anio.optional(),
     modalidadTitulacion: z.preprocess(
       (v) => {
         if (v === null || v === undefined || String(v).trim() === "") return null;

@@ -99,6 +99,13 @@
       "when": 1795655000000,
       "tag": "0013_eliminar_campos_ingreso_egreso",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795700000000,
+      "tag": "0014_restaurar_anio_egreso",
+      "breakpoints": true
     }
   ]
 }

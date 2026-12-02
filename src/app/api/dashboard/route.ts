@@ -118,14 +118,14 @@ export async function GET(request: NextRequest) {
         .groupBy(personas.tipo),
       db
         .select({
-          anio: sql<number>`${personas.anioTitulacion}::int`,
+          anio: sql<number>`coalesce(${personas.anioTitulacion}, ${personas.anioEgreso})::int`,
           tipo: personas.tipo,
           n: sql<number>`count(*)::int`,
         })
         .from(personas)
-        .where(and(where, sql`${personas.anioTitulacion} is not null`))
+        .where(and(where, sql`coalesce(${personas.anioTitulacion}, ${personas.anioEgreso}) is not null`))
         .groupBy(
-          personas.anioTitulacion,
+          sql`coalesce(${personas.anioTitulacion}, ${personas.anioEgreso})`,
           personas.tipo
         )
         .orderBy(sql`1`),

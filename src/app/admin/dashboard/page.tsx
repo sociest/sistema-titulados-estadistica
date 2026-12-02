@@ -772,21 +772,21 @@ export default function AdminDashboardPage() {
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <BarChart3 className="w-5 h-5 text-blue-800 dark:text-blue-400" />
-                {vista === "TITULADOS" ? "Titulados por Gestión" : "Situación e Intención de Titulación"}
+                {vista === "TITULADOS" ? "Titulados por Gestión" : "Egresados por Año de Egreso"}
               </h2>
               <InfoTooltip
                 align="right"
                 content={
                   vista === "TITULADOS"
                     ? "Distribución anual de titulados según gestión de titulación validada en Kardex."
-                    : "Cantidad de egresados agrupados por su intención declarada e inicio de trámite de titulación."
+                    : "Cantidad de egresados agrupados por su año de egreso registrado."
                 }
               />
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               {vista === "TITULADOS"
                 ? "Distribución por año de titulación"
-                : "Avance declarado hacia la titulación"}
+                : "Distribución por año de egreso"}
             </p>
           </div>
           <div className="solo-pantalla h-64 w-full">
@@ -805,21 +805,15 @@ export default function AdminDashboardPage() {
                 </BarChart>
               ) : (
                 <BarChart
-                  data={data?.seriesIntencionEgresados || []}
-                  layout="vertical"
-                  margin={{ top: 10, right: 20, left: 10, bottom: 0 }}
+                  data={data?.seriesPorAnio || []}
+                  margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
                 >
                   <CartesianGrid strokeDasharray="3 3" stroke={ejes.rejilla} strokeOpacity={oscuro ? 0.35 : 0.25} />
-                  <XAxis type="number" stroke={ejes.eje} tick={{ fill: ejes.textoEje, fontSize: 12 }} allowDecimals={false} />
-                  <YAxis
-                    type="category"
-                    dataKey="categoria"
-                    width={150}
-                    stroke={ejes.eje}
-                    tick={{ fill: ejes.textoEje, fontSize: 11 }}
-                  />
+                  <XAxis dataKey="anio" stroke={ejes.eje} tick={{ fill: ejes.textoEje, fontSize: 12 }} />
+                  <YAxis stroke={ejes.eje} tick={{ fill: ejes.textoEje, fontSize: 12 }} allowDecimals={false} />
                   <Tooltip {...estilosTooltip(oscuro)} />
-                  <Bar isAnimationActive={false} dataKey="cantidad" name="Egresados" fill={oscuro ? "#f59e0b" : "#d97706"} radius={[0, 4, 4, 0]} />
+                  <Legend wrapperStyle={{ color: ejes.textoEje }} />
+                  <Bar isAnimationActive={false} dataKey="egresados" name="Egresados" fill={oscuro ? "#f59e0b" : "#d97706"} radius={[4, 4, 0, 0]} />
                 </BarChart>
               )}
             </ResponsiveContainer>
@@ -843,14 +837,14 @@ export default function AdminDashboardPage() {
                 <BarChart
                   width={600}
                   height={230}
-                  layout="vertical"
-                  data={data?.seriesIntencionEgresados || []}
-                  margin={{ top: 10, right: 20, left: 10, bottom: 0 }}
+                  data={data?.seriesPorAnio || []}
+                  margin={{ top: 10, right: 16, left: -10, bottom: 0 }}
                 >
                   <CartesianGrid strokeDasharray="3 3" stroke="#cbd5e1" strokeOpacity={0.5} />
-                  <XAxis type="number" stroke="#334155" tick={{ fill: "#334155", fontSize: 11 }} allowDecimals={false} />
-                  <YAxis type="category" dataKey="categoria" width={150} stroke="#334155" tick={{ fill: "#334155", fontSize: 11 }} />
-                  <Bar isAnimationActive={false} dataKey="cantidad" name="Egresados" fill="#d97706" radius={[0, 4, 4, 0]} />
+                  <XAxis dataKey="anio" stroke="#334155" tick={{ fill: "#334155", fontSize: 11 }} />
+                  <YAxis stroke="#334155" tick={{ fill: "#334155", fontSize: 11 }} allowDecimals={false} />
+                  <Legend wrapperStyle={{ color: "#334155", fontSize: 11 }} />
+                  <Bar isAnimationActive={false} dataKey="egresados" name="Egresados" fill="#d97706" radius={[4, 4, 0, 0]} />
                 </BarChart>
               )}
             </div>
@@ -878,6 +872,64 @@ export default function AdminDashboardPage() {
           />
         </div>
       </div>
+
+      {/* Gráfico exclusivo de egresados: Situación e Intención de Titulación */}
+      {vista === "EGRESADOS" && (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm transition-colors hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600">
+          <div className="mb-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <BarChart3 className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+                Situación e Intención de Titulación
+              </h2>
+              <InfoTooltip
+                align="right"
+                content="Cantidad de egresados agrupados por su intención declarada e inicio de trámite de titulación."
+              />
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Avance declarado hacia la titulación
+            </p>
+          </div>
+          <div className="solo-pantalla h-64 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={data?.seriesIntencionEgresados || []}
+                layout="vertical"
+                margin={{ top: 10, right: 20, left: 10, bottom: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke={ejes.rejilla} strokeOpacity={oscuro ? 0.35 : 0.25} />
+                <XAxis type="number" stroke={ejes.eje} tick={{ fill: ejes.textoEje, fontSize: 12 }} allowDecimals={false} />
+                <YAxis
+                  type="category"
+                  dataKey="categoria"
+                  width={150}
+                  stroke={ejes.eje}
+                  tick={{ fill: ejes.textoEje, fontSize: 11 }}
+                />
+                <Tooltip {...estilosTooltip(oscuro)} />
+                <Bar isAnimationActive={false} dataKey="cantidad" name="Egresados" fill={oscuro ? "#f59e0b" : "#d97706"} radius={[0, 4, 4, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="solo-impresion">
+            <div className="w-full flex items-center justify-center">
+              <BarChart
+                width={600}
+                height={230}
+                layout="vertical"
+                data={data?.seriesIntencionEgresados || []}
+                margin={{ top: 10, right: 20, left: 10, bottom: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="#cbd5e1" strokeOpacity={0.5} />
+                <XAxis type="number" stroke="#334155" tick={{ fill: "#334155", fontSize: 11 }} allowDecimals={false} />
+                <YAxis type="category" dataKey="categoria" width={150} stroke="#334155" tick={{ fill: "#334155", fontSize: 11 }} />
+                <Bar isAnimationActive={false} dataKey="cantidad" name="Egresados" fill="#d97706" radius={[0, 4, 4, 0]} />
+              </BarChart>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* SECCIÓN DISTRIBUCIÓN GEOGRÁFICA Y MODALIDAD */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

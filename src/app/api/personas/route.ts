@@ -397,6 +397,7 @@ export async function PATCH(req: NextRequest) {
       "tipo",
       "nombresApellidos",
       "genero",
+      "anioEgreso",
       "anioTitulacion",
       "modalidadTitulacion",
       "areaEspecializacion",
