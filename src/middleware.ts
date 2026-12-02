@@ -31,6 +31,7 @@ type Rol = (typeof ROLES)[number];
 const esRol = (valor: string): valor is Rol => (ROLES as readonly string[]).includes(valor);
 
 const RUTAS_POR_ROL: Array<{ prefijo: string; roles: Rol[] }> = [
+  { prefijo: "/admin/dashboard", roles: ["admin", "KARDEX"] },
   { prefijo: "/admin/personas", roles: ["admin", "KARDEX"] },
   { prefijo: "/admin/importar", roles: ["admin", "KARDEX"] },
   { prefijo: "/admin", roles: ["admin"] },
@@ -41,14 +42,19 @@ const RUTAS_POR_ROL: Array<{ prefijo: string; roles: Rol[] }> = [
 
 const APIS_SOLO_ADMIN = [
   "/api/usuarios",
-  "/api/exportar/pdf",
   "/api/auditoria",
   "/api/respaldar",
   "/api/registros",
   "/api/correo/probar",
 ];
 
-const APIS_ADMIN_O_KARDEX = ["/api/personas", "/api/importar", "/api/exportar", "/api/noticias/imagen"];
+const APIS_ADMIN_O_KARDEX = [
+  "/api/personas",
+  "/api/importar",
+  "/api/exportar",
+  "/api/exportar/pdf",
+  "/api/noticias/imagen",
+];
 const APIS_SOLO_KARDEX = ["/api/kardex"];
 const APIS_REQUIEREN_SESION = ["/api/carreras", "/api/solicitudes", "/api/correo/cambiar/saltar"];
 

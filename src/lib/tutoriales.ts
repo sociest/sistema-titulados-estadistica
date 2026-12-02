@@ -9,7 +9,7 @@ export const TUTORIALES_KARDEX: TutorialItem[] = [
   {
     id: "kardex-solicitudes",
     titulo: "1. Solicitudes de titulación (revisar, rechazar y aceptar)",
-    descripcion: "Bandeja de solicitudes de egresados, descarga de respaldos, rechazo con motivo y aprobación.",
+    descripcion: "Bandeja de solicitudes de egresados, rechazo con motivo y validación en visor con año de titulación.",
     archivo: "/videos/kardex/01-solicitudes.mp4",
   },
   {
@@ -44,9 +44,15 @@ export const TUTORIALES_KARDEX: TutorialItem[] = [
   },
   {
     id: "kardex-indicadores",
-    titulo: "7. Indicadores oficiales de Titulados y Egresados",
-    descripcion: "Consulta de métricas oficiales actualizadas en tiempo real.",
+    titulo: "7. Indicadores completos de Titulados y Egresados",
+    descripcion: "Acceso al panel completo de métricas, filtros y gráficos de egresados por año e intención.",
     archivo: "/videos/kardex/07-indicadores.mp4",
+  },
+  {
+    id: "kardex-imprimir-pdf",
+    titulo: "8. Imprimir indicadores PDF con firma institucional",
+    descripcion: "Generación de informe oficial en PDF con firma (Lic., M. Sc., Ph. D.) y vista previa embebida.",
+    archivo: "/videos/kardex/08-imprimir-pdf.mp4",
   },
 ];
 

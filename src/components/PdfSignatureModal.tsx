@@ -43,7 +43,7 @@ export default function PdfSignatureModal({
   const [preview, setPreview] = useState<PdfPreviewResult | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
-  const CARGO_OPTIONS = ["Lic.", "M. Sc.", "Ph.", "Otro"] as const;
+  const CARGO_OPTIONS = ["Lic.", "M. Sc.", "Ph. D.", "Otro"] as const;
 
   const limpiarPreview = (actual: PdfPreviewResult | null) => {
     if (actual?.blobUrl) {

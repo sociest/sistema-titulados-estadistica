@@ -40,6 +40,7 @@ import { useAuth } from "@/lib/auth";
 import Link from "next/link";
 import ExportModal from "@/components/ExportModal";
 import PdfSignatureModal, { type PdfPreviewResult } from "@/components/PdfSignatureModal";
+import KardexNav from "@/components/KardexNav";
 import GraficoSector from "@/components/GraficoSector";
 import InfoTooltip from "@/components/InfoTooltip";
 import { useTemaOscuro } from "@/lib/useTemaOscuro";
@@ -293,11 +294,11 @@ export default function AdminDashboardPage() {
     return <div className="max-w-3xl mx-auto p-8 text-sm text-slate-500 dark:text-slate-400">Verificando sesión…</div>;
   }
 
-  if (!user || user.rol !== "admin") {
+  if (!user || (user.rol !== "admin" && user.rol !== "KARDEX")) {
     return (
       <div className="max-w-3xl mx-auto p-8">
         <div className="bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-900 rounded-xl p-6 text-sm">
-          <b>Acceso restringido:</b> el dashboard completo es exclusivo de administrador.
+          <b>Acceso restringido:</b> el dashboard completo es exclusivo de administrador o Kardex.
           <br />
           <a href="/login" className="text-blue-800 dark:text-blue-400 font-bold underline">
             Ir a iniciar sesión
@@ -310,6 +311,7 @@ export default function AdminDashboardPage() {
   }
   return (
     <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+      {user.rol === "KARDEX" && <KardexNav activa="dashboard" ocultarExportar />}
       {error && (
         <div className="bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-900 rounded-xl px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
           {error}
@@ -379,34 +381,38 @@ export default function AdminDashboardPage() {
             <Upload className="w-3.5 h-3.5" />
             {vista === "TITULADOS" ? "Importar titulados" : "Importar egresados"}
           </Link>
-          <Link
-            href="/admin/noticias"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900/70 text-amber-900 hover:text-amber-950 dark:text-amber-200 dark:hover:text-white border border-amber-300/80 dark:border-amber-800 rounded-xl text-xs font-bold transition-all"
-          >
-            <Newspaper className="w-3.5 h-3.5" />
-            Crear/editar noticia
-          </Link>
-          <Link
-            href="/admin/usuarios"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white border border-slate-300/80 dark:border-slate-700 rounded-xl text-xs font-bold transition-all"
-          >
-            <UserCog className="w-3.5 h-3.5" />
-            Gestión de usuarios
-          </Link>
-          <Link
-            href="/admin/auditoria"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white border border-slate-300/80 dark:border-slate-700 rounded-xl text-xs font-bold transition-all"
-          >
-            <ScrollText className="w-3.5 h-3.5" />
-            Auditoría de acciones en la bd
-          </Link>
-          <Link
-            href="/admin/correo"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white border border-slate-300/80 dark:border-slate-700 rounded-xl text-xs font-bold transition-all"
-          >
-            <Mail className="w-3.5 h-3.5" />
-            Correo
-          </Link>
+          {user.rol === "admin" && (
+            <>
+              <Link
+                href="/admin/noticias"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900/70 text-amber-900 hover:text-amber-950 dark:text-amber-200 dark:hover:text-white border border-amber-300/80 dark:border-amber-800 rounded-xl text-xs font-bold transition-all"
+              >
+                <Newspaper className="w-3.5 h-3.5" />
+                Crear/editar noticia
+              </Link>
+              <Link
+                href="/admin/usuarios"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white border border-slate-300/80 dark:border-slate-700 rounded-xl text-xs font-bold transition-all"
+              >
+                <UserCog className="w-3.5 h-3.5" />
+                Gestión de usuarios
+              </Link>
+              <Link
+                href="/admin/auditoria"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white border border-slate-300/80 dark:border-slate-700 rounded-xl text-xs font-bold transition-all"
+              >
+                <ScrollText className="w-3.5 h-3.5" />
+                Auditoría de acciones en la bd
+              </Link>
+              <Link
+                href="/admin/correo"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white border border-slate-300/80 dark:border-slate-700 rounded-xl text-xs font-bold transition-all"
+              >
+                <Mail className="w-3.5 h-3.5" />
+                Correo
+              </Link>
+            </>
+          )}
         </div>
       </div>
 

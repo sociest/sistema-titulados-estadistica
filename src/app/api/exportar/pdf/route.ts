@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { aFiltroEnum } from "@/lib/filtros";
 import { personas } from "@/db/schema";
 import { and, eq, or, sql, type SQL } from "drizzle-orm";
-import { exigirAdmin, errorInterno, leerSesionVigente } from "@/lib/guards";
+import { exigirAdminOKardex, errorInterno, leerSesionVigente } from "@/lib/guards";
 import { registrarAuditoria } from "@/lib/auditoria";
 import { verificarDescarga } from "@/lib/descargas";
 import { generarReportePdf } from "@/lib/reportePdf";
@@ -19,7 +19,7 @@ const firmaSchema = z.object({
 });
 
 /**
- * GET /api/exportar/pdf  (SOLO ADMIN)
+ * GET /api/exportar/pdf  (ADMIN / KARDEX)
  *
  * Exporta el dashboard completo a PDF, generado EN MEMORIA (nunca en disco), como exige
  * `important.md` §2. Es la evidencia que pide la especificación (apartado 3.3):
@@ -43,7 +43,7 @@ const firmaSchema = z.object({
  */
 
 export async function GET(req: NextRequest) {
-  const denegado = await exigirAdmin(req);
+  const denegado = await exigirAdminOKardex(req);
   if (denegado) return denegado;
 
   try {

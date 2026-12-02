@@ -61,9 +61,6 @@ export async function POST(req: NextRequest) {
     if (!(destino in DESTINOS)) {
       return NextResponse.json({ error: "Destino de descarga no válido" }, { status: 400 });
     }
-    if (destino === "pdf" && sesion.rol !== "admin") {
-      return NextResponse.json({ error: "Requiere permisos de administrador" }, { status: 403 });
-    }
     const cfg = DESTINOS[destino];
 
     // Los filtros del administrador se reenvían a la URL firmada. Solo se aceptan los

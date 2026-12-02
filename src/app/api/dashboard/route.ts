@@ -69,7 +69,7 @@ export async function GET(request: NextRequest) {
 
     if (scope === "admin" || hayFiltros) {
       const sesion = await leerSesionVigente(request);
-      if (sesion?.rol !== "admin") {
+      if (sesion?.rol !== "admin" && sesion?.rol !== "KARDEX") {
         return NextResponse.json({ error: "Requiere permisos de administrador" }, { status: 403 });
       }
     } else {
