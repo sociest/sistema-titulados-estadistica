@@ -63,9 +63,16 @@ export async function verificarTurnstile(
     const data: TurnstileVerifyResponse = await res.json();
 
     if (!data.success) {
-      const errorMsg = data["error-codes"]?.join(", ") ?? "fallo desconocido";
+      const codigos = data["error-codes"] ?? [];
+      const errorMsg = codigos.join(", ") || "fallo desconocido";
       console.warn(`[TURNSTILE] Validación rechazada: ${errorMsg}`);
-      return { valido: false, motivo: "Verificación de seguridad fallida. Por favor, intente de nuevo." };
+      const expirado = codigos.includes("timeout-or-duplicate");
+      return {
+        valido: false,
+        motivo: expirado
+          ? "La verificación de seguridad expiró. Por favor, intente de nuevo."
+          : "Verificación de seguridad fallida. Por favor, intente de nuevo.",
+      };
     }
 
     return { valido: true };

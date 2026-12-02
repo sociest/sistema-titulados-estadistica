@@ -15,6 +15,7 @@ declare global {
           theme?: "light" | "dark" | "auto";
           size?: "normal" | "compact" | "flexible";
           retry?: "auto" | "never";
+          "refresh-expired"?: "auto" | "manual" | "never";
         }
       ) => string;
       reset: (widgetId?: string) => void;
@@ -29,6 +30,7 @@ interface TurnstileWidgetProps {
   onSuccess: (token: string) => void;
   onError?: (err?: string) => void;
   onExpire?: () => void;
+  resetKey?: number;
   theme?: "light" | "dark" | "auto";
   className?: string;
 }
@@ -38,6 +40,7 @@ export default function TurnstileWidget({
   onSuccess,
   onError,
   onExpire,
+  resetKey = 0,
   theme = "auto",
   className = "",
 }: TurnstileWidgetProps) {
@@ -78,6 +81,7 @@ export default function TurnstileWidget({
         const id = window.turnstile.render(containerRef.current, {
           sitekey: resolvedSiteKey,
           theme,
+          "refresh-expired": "auto",
           callback: (token: string) => {
             onSuccessRef.current(token);
           },
@@ -125,6 +129,19 @@ export default function TurnstileWidget({
       }
     };
   }, [desactivado, resolvedSiteKey, theme]);
+
+  useEffect(() => {
+    if (resetKey === 0) return;
+    if (desactivado) {
+      onSuccessRef.current("dev-turnstile-bypass");
+      return;
+    }
+    if (widgetIdRef.current && window.turnstile) {
+      try {
+        window.turnstile.reset(widgetIdRef.current);
+      } catch {}
+    }
+  }, [resetKey, desactivado]);
 
   if (desactivado) {
     return null;

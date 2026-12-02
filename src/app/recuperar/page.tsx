@@ -17,6 +17,7 @@ function RecuperarFormulario() {
   const [mostrarPassword, setMostrarPassword] = useState(false);
   const [mostrarConfirmacion, setMostrarConfirmacion] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   const [paso, setPaso] = useState<"solicitud" | "verificacion">(
     tokenParam ? "verificacion" : "solicitud"
@@ -49,6 +50,8 @@ function RecuperarFormulario() {
       setPaso("verificacion");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error al procesar la solicitud.");
+      setTurnstileToken(null);
+      setTurnstileResetKey((k) => k + 1);
     } finally {
       setCargando(false);
     }
@@ -286,6 +289,7 @@ function RecuperarFormulario() {
 
             <div className="flex justify-center">
               <TurnstileWidget
+                resetKey={turnstileResetKey}
                 onSuccess={setTurnstileToken}
                 onExpire={() => setTurnstileToken(null)}
                 onError={() => setTurnstileToken(null)}
