@@ -118,13 +118,22 @@ function inicialApellidoPaterno(nombresApellidos: string): string {
   return apPaterno.charAt(0).toUpperCase() || "?";
 }
 
-type ColumnaOrden = "default" | "persona" | "tipo" | "titulacion" | "laboral";
+type ColumnaOrden = "persona" | "tipo" | "anio" | "laboral";
+type CriterioOrden = { columna: ColumnaOrden; dir: "asc" | "desc" };
+
 const ETIQUETA_ESTADO: Record<string, string> = {
   EMPLEADO: "Empleado", DESEMPLEADO: "Desempleado", INDEPENDIENTE: "Independiente",
 };
 const ETIQUETA_SECTOR: Record<string, string> = {
   PUBLICO: "Público", PRIVADO: "Privado", ACADEMICO: "Académico",
   ONG: "ONG", OTRO: "Otro", "": "—",
+};
+
+const ETIQUETA_COLUMNA: Record<ColumnaOrden, string> = {
+  persona: "Persona",
+  tipo: "Tipo",
+  anio: "Año",
+  laboral: "Situación laboral",
 };
 
 export default function AdminPersonasPage() {
@@ -140,8 +149,7 @@ export default function AdminPersonasPage() {
   const [sector, setSector] = useState("TODOS");
   const [estado, setEstado] = useState("TODOS");
   const [soloIncompletos, setSoloIncompletos] = useState(false);
-  const [orden, setOrden] = useState<ColumnaOrden>("default");
-  const [dir, setDir] = useState<"asc" | "desc">("asc");
+  const [ordenCriterios, setOrdenCriterios] = useState<CriterioOrden[]>([]);
 
   // Modal y selección múltiple
   const [modal, setModal] = useState<"cerrado" | "nuevo" | "editar" | "borrar">("cerrado");
@@ -174,10 +182,8 @@ export default function AdminPersonasPage() {
 
   const handleExport = (formato: "excel" | "csv") => {
     const params = new URLSearchParams();
-    params.append(
-      "tipo",
-      tipo === "TITULADO" ? "TITULADOS" : tipo === "EGRESADO" ? "EGRESADOS" : "TODOS"
-    );
+    const tipoExport = tipo === "TITULADO" ? "TITULADO" : tipo === "EGRESADO" ? "EGRESADO" : "TODOS";
+    params.append("tipo", tipoExport);
     if (sector !== "TODOS") params.append("sector", sector);
     setExportError(null);
     setExportModal({ open: true, formato, params });
@@ -206,6 +212,37 @@ export default function AdminPersonasPage() {
     }
   };
 
+  const manejarClickOrden = (columna: ColumnaOrden) => {
+    setOrdenCriterios((prev) => {
+      const idx = prev.findIndex((c) => c.columna === columna);
+      if (idx === -1) {
+        // No está en la lista: agregar al final con asc
+        return [...prev, { columna, dir: "asc" }];
+      }
+      const actual = prev[idx];
+      if (actual.dir === "asc") {
+        // Cambiar a desc
+        return prev.map((c, i) => (i === idx ? { ...c, dir: "desc" } : c));
+      }
+      // Está en desc: quitar de la lista
+      return prev.filter((_, i) => i !== idx);
+    });
+  };
+
+  const limpiarOrden = () => {
+    setOrdenCriterios([]);
+  };
+
+  const obtenerPrioridad = (columna: ColumnaOrden): number => {
+    const idx = ordenCriterios.findIndex((c) => c.columna === columna);
+    return idx === -1 ? 0 : idx + 1;
+  };
+
+  const obtenerDireccion = (columna: ColumnaOrden): "asc" | "desc" | null => {
+    const c = ordenCriterios.find((c) => c.columna === columna);
+    return c?.dir ?? null;
+  };
+
   const abortRef = useRef<AbortController | null>(null);
   const qPrevioRef = useRef(q);
 
@@ -222,10 +259,13 @@ export default function AdminPersonasPage() {
       if (sector !== "TODOS") p.set("sector", sector);
       if (estado !== "TODOS") p.set("estado", estado);
       if (soloIncompletos) p.set("soloIncompletos", "true");
-      if (orden !== "default") {
-        p.set("orden", orden);
-        p.set("dir", dir);
+      
+      // Parámetro sort multi-criterio: "persona:asc,tipo:desc,anio:asc,anio:asc"
+      if (ordenCriterios.length > 0) {
+        const sortParam = ordenCriterios.map((c) => `${c.columna}:${c.dir}`).join(",");
+        p.set("sort", sortParam);
       }
+      
       p.set("page", "1");
       p.set("perPage", "200");
 
@@ -254,7 +294,7 @@ export default function AdminPersonasPage() {
     } finally {
       if (!controller.signal.aborted) setCargando(false);
     }
-  }, [q, tipo, sector, estado, soloIncompletos, orden, dir]);
+  }, [q, tipo, sector, estado, soloIncompletos, ordenCriterios]);
 
   // Debounce de 300 ms solo cuando cambia la búsqueda por texto; filtros/página cargan inmediato.
   useEffect(() => {
@@ -574,14 +614,15 @@ export default function AdminPersonasPage() {
               className="inline-flex items-center gap-2 px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold shadow-sm transition"
             >
               <FileSpreadsheet className="w-4 h-4" />
-              Excel ({tipo === "TITULADO" ? "Titulados" : tipo === "EGRESADO" ? "Egresados" : "Todos"})
+              {tipo === "TODOS" ? "Excel (Todos)" : tipo === "TITULADO" ? "Excel (Titulados)" : "Excel (Egresados)"}
             </button>
             <button
               type="button"
               onClick={() => handleExport("csv")}
               className="inline-flex items-center gap-2 px-3.5 py-2 bg-slate-700 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-sm transition"
             >
-              <Download className="w-4 h-4" /> CSV
+              <Download className="w-4 h-4" />
+              {tipo === "TODOS" ? "CSV (Todos)" : tipo === "TITULADO" ? "CSV (Titulados)" : "CSV (Egresados)"}
             </button>
             <Link
               href="/admin/importar"
@@ -593,7 +634,7 @@ export default function AdminPersonasPage() {
               onClick={abrirNuevo}
               className="inline-flex items-center gap-2 px-4 py-2 bg-blue-900 hover:bg-blue-800 text-white rounded-xl text-xs font-bold shadow-sm transition"
             >
-              <Plus className="w-4 h-4" /> Nueva persona
+              <Plus className="w-4 w-4" /> Nueva persona
             </button>
           </div>
         </div>
@@ -707,6 +748,43 @@ export default function AdminPersonasPage() {
           </div>
         )}
 
+        {/* Selector de tipo: 3 botones segmentados (Todos / Titulados / Egresados) */}
+        <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5">
+          <button
+            type="button"
+            onClick={() => setTipo("TODOS")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+              tipo === "TODOS"
+                ? "bg-blue-900 text-white shadow-sm"
+                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+            }`}
+          >
+            Todos
+          </button>
+          <button
+            type="button"
+            onClick={() => setTipo("TITULADO")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+              tipo === "TITULADO"
+                ? "bg-blue-900 text-white shadow-sm"
+                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+            }`}
+          >
+            Titulados
+          </button>
+          <button
+            type="button"
+            onClick={() => setTipo("EGRESADO")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+              tipo === "EGRESADO"
+                ? "bg-amber-600 text-white shadow-sm"
+                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+            }`}
+          >
+            Egresados
+          </button>
+        </div>
+
         {seleccionados.length > 0 && (
           <div className="bg-red-50 dark:bg-red-950/70 border border-red-200 dark:border-red-900 rounded-xl px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
             <span className="text-xs font-bold text-red-900 dark:text-red-200">
@@ -759,37 +837,41 @@ export default function AdminPersonasPage() {
                     [
                       ["persona", "Persona"],
                       ["tipo", "Tipo"],
-                      ["titulacion", "Titulación"],
+                      ["anio", "Año"],
                       ["laboral", "Situación laboral"],
                     ] as const
                   ).map(([colKey, colLabel]) => {
-                    const activa = orden === colKey;
-                    const Icono = !activa ? ArrowUpDown : dir === "asc" ? ArrowUp : ArrowDown;
+                    const prioridad = obtenerPrioridad(colKey as ColumnaOrden);
+                    const direccion = obtenerDireccion(colKey as ColumnaOrden);
+                    const activa = prioridad > 0;
+                    const Icono = !activa ? ArrowUpDown : direccion === "asc" ? ArrowUp : ArrowDown;
                     return (
                       <th
                         key={colKey}
                         className="py-3 px-4"
-                        aria-sort={activa ? (dir === "asc" ? "ascending" : "descending") : "none"}
+                        aria-sort={activa ? (direccion === "asc" ? "ascending" : "descending") : "none"}
                       >
                         <button
                           type="button"
-                          onClick={() => {
-                            if (orden !== colKey) {
-                              setOrden(colKey);
-                              setDir("asc");
-                            } else if (dir === "asc") {
-                              setDir("desc");
-                            } else {
-                              setOrden("default");
-                              setDir("asc");
-                            }
-                          }}
+                          onClick={() => manejarClickOrden(colKey as ColumnaOrden)}
                           className={`inline-flex items-center gap-1.5 font-bold uppercase tracking-wider transition hover:text-blue-900 dark:hover:text-blue-300 ${
                             activa ? "text-blue-900 dark:text-blue-300" : ""
                           }`}
                           title={`Ordenar por ${colLabel.toLowerCase()}`}
                         >
                           <span>{colLabel}</span>
+                          {colKey === "anio" && (
+                            <InfoTooltip
+                              icon="help"
+                              align="left"
+                              content="Muestra el año de titulación para Titulados y el año de egreso para Egresados."
+                            />
+                          )}
+                          {activa && (
+                            <span className="inline-flex items-center justify-center w-5 h-5 text-[10px] font-black bg-blue-900 dark:bg-blue-300 text-white dark:text-blue-900 rounded-full">
+                              {prioridad}
+                            </span>
+                          )}
                           <Icono className={`w-3.5 h-3.5 ${activa ? "opacity-100" : "opacity-50"}`} />
                         </button>
                       </th>
@@ -921,20 +1003,17 @@ export default function AdminPersonasPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 text-xs text-slate-500 dark:text-slate-400">
               <span>
                 Mostrando <b>{datos.filas.length}</b> de <b>{datos.total}</b> registros
-                {orden === "default"
+                {ordenCriterios.length === 0
                   ? " · Orden: Titulados → Egresados (apellido paterno, materno, más antiguo)"
                   : ""}
               </span>
-              {orden !== "default" && (
+              {ordenCriterios.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setOrden("default");
-                    setDir("asc");
-                  }}
+                  onClick={limpiarOrden}
                   className="text-blue-800 dark:text-blue-300 font-bold hover:underline"
                 >
-                  Restablecer orden predeterminado
+                  Limpiar orden
                 </button>
               )}
             </div>

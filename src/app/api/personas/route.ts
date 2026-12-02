@@ -153,7 +153,8 @@ export async function GET(req: NextRequest) {
 
     const pagina = Math.max(1, parseInt(sp.get("page") ?? "1", 10) || 1);
     const perPage = Math.min(200, Math.max(5, parseInt(sp.get("perPage") ?? "25", 10) || 25));
-    const ordenParam = sp.get("orden") ?? "default";
+    const sortParam = sp.get("sort"); // Nuevo: multi-criterio "persona:asc,tipo:desc,anio:asc,..."
+    const ordenParam = sp.get("orden") ?? "default"; // Retrocompatibilidad
     const esDesc = sp.get("dir") === "desc";
 
     // Extracción de apellido paterno y materno desde `nombresApellidos` (formato: Nombres ApPat ApMat)
@@ -164,7 +165,37 @@ export async function GET(req: NextRequest) {
     const dirFn = (col: Parameters<typeof asc>[0]) => (esDesc ? desc(col) : asc(col));
 
     let orderByClauses;
-    if (ordenParam === "persona" || ordenParam === "nombre") {
+    
+    if (sortParam) {
+      // Nuevo parámetro multi-criterio: "persona:asc,tipo:desc,anio:asc"
+      const criterios = sortParam.split(",").map((s) => {
+        const [col, dir] = s.split(":");
+        return { columna: col, dir: (dir === "desc" ? "desc" : "asc") as "asc" | "desc" };
+      });
+      
+      orderByClauses = criterios.map((c) => {
+        const esDescCriterio = c.dir === "desc";
+        switch (c.columna) {
+          case "persona":
+            return [esDescCriterio ? desc(exprApPat) : asc(exprApPat), esDescCriterio ? desc(exprApMat) : asc(exprApMat)];
+          case "tipo":
+            return [esDescCriterio
+              ? sql`CASE WHEN ${personas.tipo} = 'EGRESADO' THEN 0 ELSE 1 END`
+              : sql`CASE WHEN ${personas.tipo} = 'TITULADO' THEN 0 ELSE 1 END`];
+          case "anio":
+            return [esDescCriterio
+              ? sql`COALESCE(${personas.anioTitulacion}, ${personas.anioEgreso}) DESC NULLS LAST`
+              : sql`COALESCE(${personas.anioTitulacion}, ${personas.anioEgreso}) ASC NULLS LAST`];
+          case "laboral":
+            return [esDescCriterio ? desc(sql`coalesce(${personas.estadoLaboral}::text, '')`) : asc(sql`coalesce(${personas.estadoLaboral}::text, '')`)];
+          default:
+            return [];
+        }
+      }).flat();
+      
+      // Desempate final siempre: creadoEn ASC, id ASC
+      orderByClauses.push(asc(personas.creadoEn), asc(personas.id));
+    } else if (ordenParam === "persona" || ordenParam === "nombre") {
       orderByClauses = [dirFn(exprApPat), dirFn(exprApMat), asc(personas.creadoEn), asc(personas.id)];
     } else if (ordenParam === "tipo") {
       orderByClauses = [

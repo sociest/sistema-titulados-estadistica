@@ -165,7 +165,7 @@ export async function GET(request: NextRequest) {
         { status: 403 }
       );
     }
-    const tipo = searchParams.get("tipo") || "TODOS"; // TITULADOS, EGRESADOS, TODOS
+    const tipo = searchParams.get("tipo") || "TODOS"; // TITULADO, EGRESADO, TITULADOS, EGRESADOS, TODOS
     const formato = searchParams.get("formato") || "excel"; // excel, csv
     const sector = searchParams.get("sector");
     const modalidad = searchParams.get("modalidad");
@@ -207,14 +207,14 @@ export async function GET(request: NextRequest) {
     const LOTE = 2000;
 
     const [totalTitulados, totalEgresados] = await Promise.all([
-      tipo === "EGRESADOS"
+      tipo === "EGRESADOS" || tipo === "EGRESADO"
         ? Promise.resolve(0)
         : db
             .select({ total: sql<number>`count(*)::int` })
             .from(personas)
             .where(whereTitulados)
             .then((rows) => rows[0]?.total ?? 0),
-      tipo === "TITULADOS"
+      tipo === "TITULADOS" || tipo === "TITULADO"
         ? Promise.resolve(0)
         : db
             .select({ total: sql<number>`count(*)::int` })
@@ -245,9 +245,9 @@ export async function GET(request: NextRequest) {
       });
 
       const fases: SQL[] =
-        tipo === "TITULADOS"
+        tipo === "TITULADOS" || tipo === "TITULADO"
           ? [whereTitulados]
-          : tipo === "EGRESADOS"
+          : tipo === "EGRESADOS" || tipo === "EGRESADO"
             ? [whereEgresados]
             : [whereTitulados, whereEgresados];
 
@@ -362,13 +362,13 @@ export async function GET(request: NextRequest) {
 
     const expTitulados = await construirHoja(
       "Titulados",
-      tipo !== "EGRESADOS",
+      tipo !== "EGRESADOS" && tipo !== "EGRESADO",
       whereTitulados,
       totalTitulados
     );
     const expEgresados = await construirHoja(
       "Egresados",
-      tipo !== "TITULADOS",
+      tipo !== "TITULADOS" && tipo !== "TITULADO",
       whereEgresados,
       totalEgresados
     );
@@ -383,7 +383,7 @@ export async function GET(request: NextRequest) {
       accion: "exportar",
       entidad: "personas",
       idUsuario: sesion.sub,
-      detalles: `Exportación Excel (2 hojas) · ${tipo} · ${totalExportado} registros (${expTitulados} titulados, ${expEgresados} egresados)`,
+      detalles: `Exportación Excel (${tipo === "TODOS" ? "2 hojas" : "1 hoja"}) · ${tipo} · ${totalExportado} registros (${expTitulados} titulados, ${expEgresados} egresados)`,
       req: request,
     });
 

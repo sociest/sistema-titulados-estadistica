@@ -192,6 +192,22 @@ export default function AdminDashboardPage() {
     setExportModal({ open: true, formato, params });
   };
 
+  const handleExportSeleccion = (formato: "excel" | "csv") => {
+    const params = new URLSearchParams();
+    // Excel con tipo específico: solo la hoja de la vista actual
+    const tipoSeleccion = vista === "TITULADOS" ? "TITULADO" : "EGRESADO";
+    params.append("tipo", tipoSeleccion);
+    if (sector !== "TODOS") params.append("sector", sector);
+    if (vista === "TITULADOS") {
+      if (modalidad !== "TODAS") params.append("modalidad", modalidad);
+      if (anioMin) params.append("anioMin", anioMin);
+      if (anioMax) params.append("anioMax", anioMax);
+    }
+
+    setExportError(null);
+    setExportModal({ open: true, formato, params });
+  };
+
   const handleExportPdf = () => {
     const params = new URLSearchParams();
     params.append("vista", vista);
@@ -201,6 +217,18 @@ export default function AdminDashboardPage() {
       if (anioMin) params.append("anioMin", anioMin);
       if (anioMax) params.append("anioMax", anioMax);
     }
+    setPdfExportError(null);
+    setPdfSignatureModal({ open: true, params });
+  };
+
+  const handleExportPdfComparativo = () => {
+    const params = new URLSearchParams();
+    params.append("vista", "COMPARATIVO");
+    if (sector !== "TODOS") params.append("sector", sector);
+    // Los filtros de modalidad y año solo aplican a titulados en vista COMPARATIVO
+    if (modalidad !== "TODAS") params.append("modalidad", modalidad);
+    if (anioMin) params.append("anioMin", anioMin);
+    if (anioMax) params.append("anioMax", anioMax);
     setPdfExportError(null);
     setPdfSignatureModal({ open: true, params });
   };
@@ -338,31 +366,45 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              onClick={() => handleExport("excel")}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/70 text-emerald-900 hover:text-emerald-950 dark:text-emerald-200 dark:hover:text-white border border-emerald-300/80 dark:border-emerald-800 rounded-xl text-xs font-bold shadow-xs transition-all"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-              Excel (2 hojas)
-            </button>
-            <button
-              onClick={() => handleExport("csv")}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white border border-slate-300/80 dark:border-slate-700 rounded-xl text-xs font-bold shadow-xs transition-all"
-            >
-              <Download className="w-3.5 h-3.5" />
-              CSV ({vista === "TITULADOS" ? "Titulados" : "Egresados"})
-            </button>
-            <button
-              onClick={handleExportPdf}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-blue-900 hover:bg-blue-950 dark:bg-blue-700 dark:hover:bg-blue-600 text-white border border-blue-950 dark:border-blue-600 rounded-xl text-xs font-bold shadow-sm transition-all"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              {vista === "TITULADOS"
-                ? "Imprimir indicadores de titulados"
-                : "Imprimir indicadores de egresados"}
-            </button>
-          </div>
+           <div className="flex items-center gap-2 flex-wrap">
+             <button
+               onClick={() => handleExport("excel")}
+               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/70 text-emerald-900 hover:text-emerald-950 dark:text-emerald-200 dark:hover:text-white border border-emerald-300/80 dark:border-emerald-800 rounded-xl text-xs font-bold shadow-xs transition-all"
+             >
+               <FileSpreadsheet className="w-3.5 h-3.5" />
+               Excel conjunto (Titulados y Egresados)
+             </button>
+             <button
+               onClick={() => handleExportSeleccion("excel")}
+               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-900/60 dark:hover:bg-emerald-800/70 text-emerald-900 hover:text-emerald-950 dark:text-emerald-200 dark:hover:text-white border border-emerald-300/80 dark:border-emerald-800 rounded-xl text-xs font-bold shadow-xs transition-all"
+             >
+               <FileSpreadsheet className="w-3.5 h-3.5" />
+               {vista === "TITULADOS" ? "Excel (Titulados)" : "Excel (Egresados)"}
+             </button>
+             <button
+               onClick={() => handleExport("csv")}
+               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white border border-slate-300/80 dark:border-slate-700 rounded-xl text-xs font-bold shadow-xs transition-all"
+             >
+               <Download className="w-3.5 h-3.5" />
+               CSV ({vista === "TITULADOS" ? "Titulados" : "Egresados"})
+             </button>
+             <button
+               onClick={handleExportPdf}
+               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-blue-900 hover:bg-blue-950 dark:bg-blue-700 dark:hover:bg-blue-600 text-white border border-blue-950 dark:border-blue-600 rounded-xl text-xs font-bold shadow-sm transition-all"
+             >
+               <Printer className="w-3.5 h-3.5" />
+               {vista === "TITULADOS"
+                 ? "Imprimir indicadores de titulados"
+                 : "Imprimir indicadores de egresados"}
+             </button>
+             <button
+               onClick={handleExportPdfComparativo}
+               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-indigo-900 hover:bg-indigo-950 dark:bg-indigo-700 dark:hover:bg-indigo-600 text-white border border-indigo-950 dark:border-indigo-600 rounded-xl text-xs font-bold shadow-sm transition-all"
+             >
+               <Printer className="w-3.5 h-3.5" />
+               Imprimir indicadores conjuntos (Titulados y Egresados)
+             </button>
+           </div>
         </div>
 
         {/* Accesos directos a módulos administrativos */}

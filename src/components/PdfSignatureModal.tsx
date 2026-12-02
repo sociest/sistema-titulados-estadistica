@@ -24,7 +24,7 @@ interface PdfSignatureModalProps {
   isOpen: boolean;
   onClose: () => void;
   onGeneratePreview: (cargo: string, nombre: string) => Promise<PdfPreviewResult | null>;
-  vista?: "TITULADOS" | "EGRESADOS";
+  vista?: "TITULADOS" | "EGRESADOS" | "COMPARATIVO";
   aviso?: string;
 }
 
@@ -136,7 +136,7 @@ export default function PdfSignatureModal({
 
   if (!isOpen) return null;
 
-  const etiquetaVista = vista === "EGRESADOS" ? "egresados" : "titulados";
+  const etiquetaVista = vista === "EGRESADOS" ? "egresados" : vista === "COMPARATIVO" ? "titulados y egresados" : "titulados";
   const cargoFinalDisplay = cargo === "Otro" ? cargoOtro.trim() : cargo;
 
   return (

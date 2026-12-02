@@ -167,7 +167,7 @@ export async function GET(req: NextRequest) {
     const necesitaTit = vista !== "EGRESADOS";
     const necesitaEgr = vista !== "TITULADOS";
 
-    const [kpis, aniosRaw, sectores, geos, cohortes, modalidades, motivos, intencionRaw, filasDetalle] = await Promise.all([
+    const [kpis, aniosRaw, egresadosPorAnioRaw, sectores, geos, cohortes, modalidades, motivos, intencionRaw, cohortesEgr, filasDetalle] = await Promise.all([
       db
         .select({
           tipo: personas.tipo,
@@ -190,6 +190,18 @@ export async function GET(req: NextRequest) {
             .from(personas)
             .where(and(whereTit, sql`${personas.anioTitulacion} is not null`))
             .groupBy(sql`1`, personas.tipo)
+            .orderBy(sql`1`)
+        : Promise.resolve([]),
+      // Egresados por año de egreso (para COMPARATIVO - sección 3.1)
+      necesitaEgr
+        ? db
+            .select({
+              anio: sql<number>`${personas.anioEgreso}::int`,
+              egresados: sql<number>`count(*)::int`,
+            })
+            .from(personas)
+            .where(and(whereEgr, sql`${personas.anioEgreso} is not null`))
+            .groupBy(sql`1`)
             .orderBy(sql`1`)
         : Promise.resolve([]),
       db
@@ -276,6 +288,20 @@ export async function GET(req: NextRequest) {
             .orderBy(personas.nombresApellidos)
             .limit(601)
         : Promise.resolve([]),
+      // Cohortes de Egresados (para COMPARATIVO y vista EGRESADOS individual) — incluir "Sin año"
+      necesitaEgr
+        ? db
+            .select({
+              cohorte: sql<string>`coalesce(${personas.anioEgreso}::text, 'Sin año')`,
+              egresados: sql<number>`count(*)::int`,
+              empleados: sql<number>`count(*) filter (where ${personas.estadoLaboral} in ('EMPLEADO','INDEPENDIENTE'))::int`,
+              enEstadistica: sql<number>`count(*) filter (where ${personas.estadoLaboral} in ('EMPLEADO','INDEPENDIENTE') and ${personas.trabajaEnEstadistica} is true)::int`,
+            })
+            .from(personas)
+            .where(whereEgr)
+            .groupBy(sql`1`)
+            .orderBy(sql`1`)
+        : Promise.resolve([]),
     ]);
 
     const t = kpis.find((k) => k.tipo === "TITULADO");
@@ -294,12 +320,24 @@ export async function GET(req: NextRequest) {
       .map(([anio, v]) => ({ anio, titulados: v.titulados, egresados: v.egresados }))
       .sort((a, b) => a.anio - b.anio);
 
+    // Egresados por año de egreso (para COMPARATIVO - sección 3.1)
+    const egresadosPorAnio = (egresadosPorAnioRaw as Array<{ anio: number; egresados: number }>)
+      .map((a) => ({ anio: a.anio, egresados: a.egresados }))
+      .sort((a, b) => a.anio - b.anio);
+
     const aSectores = (tipo: string) =>
       sectores.filter((s) => s.tipo === tipo).map((s) => ({ name: ETIQUETA_SECTOR[s.key] ?? s.key, valor: s.n }));
 
     const aGeo = (tipo: string) => geos.filter((g) => g.tipo === tipo).map((g) => ({ ciudad: g.ciudad, total: g.n }));
 
     const detalle = filasDetalle as unknown as Array<Record<string, unknown>>;
+    
+    const cohortesEgresados = (cohortesEgr as Array<{ cohorte: string; egresados: number; empleados?: number; enEstadistica?: number }>).map((c) => ({
+      cohorte: c.cohorte,
+      egresados: c.egresados,
+      empleados: c.empleados ?? 0,
+      enEstadistica: c.enEstadistica ?? 0,
+    }));
 
     const buffer = await generarReportePdf({
       vista: vista as "TITULADOS" | "EGRESADOS" | "COMPARATIVO",
@@ -315,15 +353,17 @@ export async function GET(req: NextRequest) {
         tiempoPromedioInsercionEgresados: e?.promInsercion ?? 0,
       },
       porAnio,
+      egresadosPorAnio,
       sectoresTitulados: aSectores("TITULADO"),
       sectoresEgresados: aSectores("EGRESADO"),
       geografiaTitulados: aGeo("TITULADO"),
       geografiaEgresados: aGeo("EGRESADO"),
       cohortes,
+      cohortesEgresados,
       modalidades: modalidades.map((m) => ({ modalidad: m.modalidad, total: m.n })),
       motivos: motivos.map((m) => ({ motivo: m.motivo, total: m.n })),
       intencionEgresados: intencionRaw,
-      personas: detalle,
+      personas: conDetalle ? detalle : [],
       firma: firmaData,
     });
 
