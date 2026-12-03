@@ -115,7 +115,7 @@ export default function Navbar() {
 
   const menuItems = [
     // Inicio sale del portal. Con sesión abierta se pide confirmación antes de cerrarla.
-    { label: "Inicio", href: "https://estadistica.umsa.bo/", active: false, externo: true },
+    { label: "Inicio", href: "https://estadistica-prueba.sociest.org/", active: false, externo: true },
     { label: "Seguimiento", href: "/titulados", active: pathname === "/titulados" },
     { label: "Indicadores", href: "/kpis/titulados", active: pathname.startsWith("/kpis/") },
     { label: "Noticias", href: "/titulados#noticias", active: false },
@@ -136,8 +136,6 @@ export default function Navbar() {
       <nav data-navbar className="fixed top-0 inset-x-0 z-50 h-[76px] w-full border-b text-white" style={{ backgroundColor: "var(--nav-bg)", borderColor: "var(--nav-border)" }}>
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         <div className="flex items-center justify-between h-[76px] gap-2">
-          {/* El logo vectorial contiene isotipo + texto nítido sobre fondo transparente:
-              logocla.svg en modo claro, logoosc.svg en modo oscuro. */}
           <Link href="/titulados" data-nav-cta className="flex items-center shrink-0 min-w-0 hover:no-underline" title="Seguimiento a Titulados · Inicio">
             <img
               src="/2png/logocla.svg?v=3"
@@ -343,7 +341,7 @@ export default function Navbar() {
                 disabled={saliendo}
                 onClick={async () => {
                   setSaliendo(true);
-                  try { await logout(); } finally { window.location.href = "https://estadistica.umsa.bo/"; }
+                  try { await logout(); } finally { window.location.href = "https://estadistica-prueba.sociest.org/"; }
                 }}
                 className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm disabled:opacity-50"
               >
