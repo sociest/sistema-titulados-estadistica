@@ -9,6 +9,7 @@ import { errorInterno, verificarCsrf } from "@/lib/guards";
 import { ipDesde } from "@/lib/auditoria";
 import { registrarIntento, verificarLimite } from "@/lib/rateLimit";
 import { verificarTurnstile } from "@/lib/turnstile";
+import { nombreCompleto } from "@/lib/nombrePersona";
 
 export const dynamic = "force-dynamic";
 
@@ -70,8 +71,11 @@ export async function POST(req: NextRequest) {
     const persona = await db
       .select({
         id: personas.id,
-        nombre: personas.nombresApellidos,
-        correo: personas.correoElectronico,
+        apPaterno: personas.apPaterno,
+        apMaterno: personas.apMaterno,
+        nombre: personas.nombre,
+        cedulaIdentidad: personas.cedulaIdentidad,
+        correoElectronico: personas.correoElectronico,
       })
       .from(personas)
       .where(
@@ -84,7 +88,7 @@ export async function POST(req: NextRequest) {
       )
       .limit(1);
 
-    if (!persona[0]?.correo) return NextResponse.json(respuesta, { status: 202 });
+    if (!persona[0]?.correoElectronico) return NextResponse.json(respuesta, { status: 202 });
 
     const codigo = randomInt(100000, 1000000).toString();
     const tokenHash = createHash("sha256").update(codigo).digest("hex");
@@ -104,12 +108,12 @@ export async function POST(req: NextRequest) {
       idPersona: persona[0].id,
       proposito: "RECUPERACION",
       tokenHash,
-      destino: persona[0].correo,
+      destino: persona[0].correoElectronico,
       expiraEn,
     });
 
     const envio = await enviarCorreoRecuperacion({
-      destino: persona[0].correo,
+      destino: persona[0].correoElectronico,
       nombre: persona[0].nombre,
       codigo,
     });

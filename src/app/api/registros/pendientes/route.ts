@@ -4,6 +4,7 @@ import { personas, verificaciones } from "@/db/schema";
 import { and, count, desc, eq, sql } from "drizzle-orm";
 import { exigirAdmin, errorInterno } from "@/lib/guards";
 import { aValorEnum } from "@/lib/filtros";
+import { nombreCompleto } from "@/lib/nombrePersona";
 
 export const dynamic = "force-dynamic";
 
@@ -64,7 +65,9 @@ export async function GET(req: NextRequest) {
     const filas = await db
       .select({
         id: personas.id,
-        nombresApellidos: personas.nombresApellidos,
+        apPaterno: personas.apPaterno,
+        apMaterno: personas.apMaterno,
+        nombre: personas.nombre,
         cedulaIdentidad: personas.cedulaIdentidad,
         tipo: personas.tipo,
         genero: personas.genero,
@@ -90,7 +93,11 @@ export async function GET(req: NextRequest) {
       .orderBy(desc(personas.creadoEn))
       .limit(500);
 
-    return NextResponse.json({ filas, total: filas.length, estado });
+    return NextResponse.json({
+      filas: filas.map((f) => ({ ...f, nombresApellidos: nombreCompleto(f) })),
+      total: filas.length,
+      estado,
+    });
   } catch (e) {
     return errorInterno(e, "api/registros/pendientes GET");
   }

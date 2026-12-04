@@ -36,7 +36,9 @@ const VERSION_AVISO = "1.0.0";
 export default function PaginaRegistro() {
   const [f, setF] = useState({
     tipo: "EGRESADO",
-    nombresApellidos: "",
+    apPaterno: "",
+    apMaterno: "",
+    nombre: "",
     cedulaIdentidad: "",
     genero: "PREFIERO_NO_DECIR",
     correoElectronico: "",
@@ -85,7 +87,9 @@ export default function PaginaRegistro() {
     // vacío, la clave no viaja, para que el servidor aplique su propia validación.
     const cuerpo: Record<string, unknown> = {
       tipo: f.tipo,
-      nombresApellidos: f.nombresApellidos,
+      apPaterno: f.apPaterno,
+      apMaterno: f.apMaterno,
+      nombre: f.nombre,
       cedulaIdentidad: f.cedulaIdentidad,
       genero: f.genero,
       correoElectronico: f.correoElectronico,
@@ -223,10 +227,23 @@ export default function PaginaRegistro() {
         <form onSubmit={enviar} className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 space-y-4">
           <h2 className="text-sm font-black uppercase tracking-widest text-[var(--muted)]">Datos personales</h2>
 
-          <label className="block">
-            <span className="text-xs font-bold uppercase tracking-wide">Nombres y apellidos *</span>
-            <input required className={inp} value={f.nombresApellidos} onChange={(e) => set("nombresApellidos", e.target.value)} />
-          </label>
+          <div className="grid sm:grid-cols-3 gap-4">
+            <label className="block">
+              <span className="text-xs font-bold uppercase tracking-wide">Apellido paterno</span>
+              <input className={inp} value={f.apPaterno} onChange={(e) => set("apPaterno", e.target.value)} />
+            </label>
+            <label className="block">
+              <span className="text-xs font-bold uppercase tracking-wide">Apellido materno</span>
+              <input className={inp} value={f.apMaterno} onChange={(e) => set("apMaterno", e.target.value)} />
+            </label>
+            <label className="block">
+              <span className="text-xs font-bold uppercase tracking-wide">Nombre(s)</span>
+              <input className={inp} value={f.nombre} onChange={(e) => set("nombre", e.target.value)} />
+            </label>
+            <p className="sm:col-span-3 text-[11px] text-[var(--muted)]">
+              Cualquiera de los tres puede ir vacío, pero no los tres a la vez.
+            </p>
+          </div>
 
           <div className="grid sm:grid-cols-2 gap-4">
             <label className="block">

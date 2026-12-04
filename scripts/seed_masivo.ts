@@ -19,12 +19,15 @@ import { carreras, personas, type NuevaCarrera } from "../src/db/schema";
 import { sql } from "drizzle-orm";
 import { leerCsv } from "../src/lib/csv";
 import { asegurarCuentaKardex } from "./seed_kardex";
+import { dividirNombreLegado } from "../src/lib/nombrePersona";
 
 const LOTE = 500;
 
 type Crud = {
   tipo: "TITULADO" | "EGRESADO";
-  nombresApellidos: string;
+  apPaterno: string;
+  apMaterno: string;
+  nombre: string;
   cedulaIdentidad: string;
   genero: "MASCULINO" | "FEMENINO" | "PREFIERO_NO_DECIR";
   anioTitulacion: number | null;
@@ -56,9 +59,18 @@ const s2 = (v: string) => (v === "" ? null : v);
 const n2 = (v: string) => (v === "" ? null : parseInt(v, 10));
 
 export function filaACrud(f: Record<string, string>): Crud {
+  const partes = f.ap_paterno || f.ap_materno || f.nombre
+    ? {
+        apPaterno: f.ap_paterno ?? "",
+        apMaterno: f.ap_materno ?? "",
+        nombre: f.nombre ?? "",
+      }
+    : dividirNombreLegado(f.nombres_apellidos ?? "");
   return {
     tipo: f.tipo === "EGRESADO" ? "EGRESADO" : "TITULADO",
-    nombresApellidos: f.nombres_apellidos,
+    apPaterno: partes.apPaterno,
+    apMaterno: partes.apMaterno,
+    nombre: partes.nombre,
     cedulaIdentidad: f.cedula_identidad.replace(/[^0-9]/g, ""),
     genero: (f.genero || "PREFIERO_NO_DECIR") as Crud["genero"],
     anioTitulacion: n2(f.anio_titulacion),

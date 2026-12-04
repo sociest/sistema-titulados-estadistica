@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { db } from "@/db";
 import { credencialesPersona, personas, usuarios } from "@/db/schema";
 import { and, eq, or, sql } from "drizzle-orm";
+import { nombreCompleto } from "@/lib/nombrePersona";
 import { HASH_SENUELO, verifyPasswordAsync } from "@/lib/password";
 import {
   COOKIE_ACTIVIDAD,
@@ -153,7 +154,9 @@ export async function POST(req: NextRequest) {
     const personasRows = await db
       .select({
         id: personas.id,
-        nombresApellidos: personas.nombresApellidos,
+        apPaterno: personas.apPaterno,
+        apMaterno: personas.apMaterno,
+        nombre: personas.nombre,
         cedulaIdentidad: personas.cedulaIdentidad,
         tipo: personas.tipo,
         correoElectronico: personas.correoElectronico,
@@ -253,7 +256,7 @@ export async function POST(req: NextRequest) {
           error: "Debe cambiar su credencial de acceso a correo electrónico.",
           codigo: "CORREO_OBLIGATORIO",
           ci: persona.cedulaIdentidad,
-          nombre: persona.nombresApellidos,
+          nombre: nombreCompleto(persona),
           tipo: persona.tipo,
         },
         { status: 403 }
@@ -266,7 +269,7 @@ export async function POST(req: NextRequest) {
         sub: persona.id,
         rol: persona.tipo,
         ci: persona.cedulaIdentidad,
-        nombre: persona.nombresApellidos,
+        nombre: nombreCompleto(persona),
         correo: persona.correoElectronico,
       },
       ahoraPersonaMs
@@ -293,14 +296,14 @@ export async function POST(req: NextRequest) {
       entidad: "sesion",
       entidadId: persona.id,
       idUsuario: null,
-      detalles: `Inicio de sesión de ${persona.nombresApellidos} (${persona.tipo})`,
+      detalles: `Inicio de sesión de ${nombreCompleto(persona)} (${persona.tipo})`,
       req,
     });
 
     return NextResponse.json({
       rol: persona.tipo,
       ci: persona.cedulaIdentidad,
-      nombre: persona.nombresApellidos,
+      nombre: nombreCompleto(persona),
       correo: persona.correoElectronico,
       id: persona.id,
       tipo: persona.tipo,

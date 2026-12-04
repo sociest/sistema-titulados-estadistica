@@ -265,12 +265,17 @@ export default function AdminDashboardPage() {
     }
   };
 
-  const generatePdfPreview = async (cargo: string, nombre: string): Promise<PdfPreviewResult | null> => {
+  const generatePdfPreview = async (
+    gradoAcademico: string,
+    nombre: string,
+    cargoInstitucion: string
+  ): Promise<PdfPreviewResult | null> => {
     setPdfExportError(null);
     try {
       const params = new URLSearchParams(pdfSignatureModal.params);
-      params.append("cargo", cargo);
+      params.append("grado", gradoAcademico);
       params.append("nombre", nombre);
+      params.append("cargo", cargoInstitucion);
 
       const res = await fetch("/api/exportar/enlace", {
         method: "POST",

@@ -12,7 +12,8 @@ import LoadingOverlay from "@/components/LoadingOverlay";
 import ExportModal from "@/components/ExportModal";
 import KardexNav from "@/components/KardexNav";
 import InfoTooltip from "@/components/InfoTooltip";
-import { camposFaltantesPersona, MODALIDADES_OFICIALES } from "@/lib/normalizacion";
+import { camposFaltantesPersona, MODALIDADES_OFICIALES, MAX_PALABRAS_NOMBRE } from "@/lib/normalizacion";
+import { inicialPersona, nombreCompleto } from "@/lib/nombrePersona";
 
 /**
  * MÓDULO 1 — REGISTRO ADMINISTRATIVO DE TITULADOS Y EGRESADOS.
@@ -32,7 +33,10 @@ import { camposFaltantesPersona, MODALIDADES_OFICIALES } from "@/lib/normalizaci
 interface Persona {
   id: number;
   tipo: "TITULADO" | "EGRESADO";
-  nombresApellidos: string;
+  apPaterno: string;
+  apMaterno: string;
+  nombre: string;
+  nombreCompleto?: string;
   cedulaIdentidad: string;
   genero: "MASCULINO" | "FEMENINO" | "PREFIERO_NO_DECIR";
   anioEgreso: number | null;
@@ -81,7 +85,9 @@ type EstadoCi = { estado: "idle" | "checking" | "libre" | "ocupada"; texto: stri
 
 const FORM_VACIO: FormState = {
   tipo: "TITULADO",
-  nombresApellidos: "",
+  apPaterno: "",
+  apMaterno: "",
+  nombre: "",
   cedulaIdentidad: "",
   genero: "",
   anioEgreso: "",
@@ -105,18 +111,38 @@ const FORM_VACIO: FormState = {
   observaciones: "",
 };
 
-/** Devuelve la inicial del apellido paterno (formato: Nombres ApPaterno ApMaterno). */
-function inicialApellidoPaterno(nombresApellidos: string): string {
-  const tokens = nombresApellidos.trim().split(/\s+/).filter(Boolean);
-  if (tokens.length === 0) return "?";
-  const apPaterno =
-    tokens.length >= 3
-      ? tokens[tokens.length - 2]!
-      : tokens.length === 2
-        ? tokens[1]!
-        : tokens[0]!;
-  return apPaterno.charAt(0).toUpperCase() || "?";
-}
+/** Etiquetas legibles de los campos del formulario para el resumen de cambios. */
+const ETIQUETA_CAMPO: Record<string, string> = {
+  tipo: "Tipo",
+  apPaterno: "Apellido paterno",
+  apMaterno: "Apellido materno",
+  nombre: "Nombre(s)",
+  cedulaIdentidad: "Cédula de identidad",
+  genero: "Género",
+  anioEgreso: "Año de egreso",
+  anioTitulacion: "Año de titulación",
+  modalidadTitulacion: "Modalidad de titulación",
+  areaEspecializacion: "Área de especialización",
+  nivelEstudio: "Nivel de estudio",
+  realizoCursoUltimos3Anos: "Realizó curso últimos 3 años",
+  ultimoCurso: "Último curso",
+  planeaTitularse: "Planea titularse",
+  inicioProcesoTitulacion: "Inició proceso de titulación",
+  motivoNoTitulacion: "Motivo de no titulación",
+  correoElectronico: "Correo electrónico",
+  telefono: "Teléfono",
+  redesSociales: "Redes sociales",
+  ciudadRegionTrabajo: "Ciudad / región de trabajo",
+  imagenUrl: "Imagen",
+  estadoLaboral: "Estado laboral",
+  sectorTrabajo: "Sector de trabajo",
+  sectorTrabajoOtro: "Sector de trabajo (otro)",
+  ocupacionCargo: "Ocupación / cargo",
+  trabajaEnEstadistica: "Trabaja en Estadística",
+  tiempoEgresoTitulacionMeses: "T. egreso → titulación (meses)",
+  tiempoInsercionLaboralMeses: "T. inserción laboral (meses)",
+  observaciones: "Observaciones",
+};
 
 type ColumnaOrden = "persona" | "tipo" | "anio" | "laboral";
 type CriterioOrden = { columna: ColumnaOrden; dir: "asc" | "desc" };
@@ -348,7 +374,7 @@ export default function AdminPersonasPage() {
         const j = await res.json();
         setEstadoCi({
           estado: "ocupada",
-          texto: `✗ Ya registrada a nombre de ${j.nombresApellidos ?? "otra persona"}`,
+          texto: `✗ Ya registrada a nombre de ${j.nombreCompleto ?? "otra persona"}`,
           color: "text-red-600 dark:text-red-400",
         });
       } else {
@@ -374,7 +400,9 @@ export default function AdminPersonasPage() {
   const abrirEditar = (p: Persona) => {
     setForm({
       tipo: p.tipo,
-      nombresApellidos: p.nombresApellidos,
+      apPaterno: p.apPaterno ?? "",
+      apMaterno: p.apMaterno ?? "",
+      nombre: p.nombre ?? "",
       cedulaIdentidad: p.cedulaIdentidad,
       genero: p.genero === "PREFIERO_NO_DECIR" ? "" : p.genero,
       anioEgreso: p.anioEgreso != null ? String(p.anioEgreso) : "",
@@ -414,7 +442,8 @@ export default function AdminPersonasPage() {
         antes: String(base[k] ?? ""),
         nuevo: String((form as unknown as Record<string, unknown>)[k] ?? ""),
       }))
-      .filter((c) => c.antes.trim() !== c.nuevo.trim());
+      .filter((c) => c.antes.trim() !== c.nuevo.trim())
+      .map((c) => ({ ...c, campo: ETIQUETA_CAMPO[c.campo] ?? c.campo }));
     if (cambios.length === 0) {
       guardar();
       return;
@@ -500,7 +529,7 @@ export default function AdminPersonasPage() {
       setSeleccionados((prev) => prev.filter((id) => id !== editando.id));
       setModal("cerrado");
       setAvisoAlta(
-        `Se eliminó a ${editando.nombresApellidos} (${editando.cedulaIdentidad}). Motivo: "${motivo}".`
+        `Se eliminó a ${nombreCompleto(editando)} (${editando.cedulaIdentidad}). Motivo: "${motivo}".`
       );
       await cargar();
     } catch (e: any) {
@@ -526,11 +555,24 @@ export default function AdminPersonasPage() {
     txt(form, "sectorTrabajo") === "OTRO" && txt(form, "sectorTrabajoOtro").trim() === "";
   const ciOcupada = modal === "nuevo" && estadoCi.estado === "ocupada";
   const faltaCedula = txt(form, "cedulaIdentidad").trim().length < 4;
-  const faltaNombre = txt(form, "nombresApellidos").trim().length < 3;
+  const palabrasNombre = txt(form, "nombre").trim() === "" ? 0 : txt(form, "nombre").trim().split(/\s+/).length;
+  const nombreConExceso = palabrasNombre > MAX_PALABRAS_NOMBRE;
+  const apPaternoConEspacios = txt(form, "apPaterno").trim() !== "" && /\s/.test(txt(form, "apPaterno").trim());
+  const apMaternoConEspacios = txt(form, "apMaterno").trim() !== "" && /\s/.test(txt(form, "apMaterno").trim());
+  const nombreTodoVacio =
+    txt(form, "apPaterno").trim() === "" && txt(form, "apMaterno").trim() === "" && txt(form, "nombre").trim() === "";
   const faltaGenero =
     txt(form, "genero") !== "MASCULINO" && txt(form, "genero") !== "FEMENINO";
   const guardarBloqueado =
-    guardando || sectorOtroIncompleto || ciOcupada || faltaCedula || faltaNombre || faltaGenero;
+    guardando ||
+    sectorOtroIncompleto ||
+    ciOcupada ||
+    faltaCedula ||
+    nombreTodoVacio ||
+    nombreConExceso ||
+    apPaternoConEspacios ||
+    apMaternoConEspacios ||
+    faltaGenero;
 
   const idsVisibles = datos?.filas.map((p) => p.id) ?? [];
   const todosSeleccionados =
@@ -905,7 +947,7 @@ export default function AdminPersonasPage() {
                     <td className="py-3 pl-4 pr-2 w-10">
                       <input
                         type="checkbox"
-                        aria-label={`Seleccionar a ${p.nombresApellidos}`}
+                        aria-label={`Seleccionar a ${nombreCompleto(p)}`}
                         checked={seleccionados.includes(p.id)}
                         onChange={() => toggleUno(p.id)}
                         className="w-4 h-4 rounded border-slate-300 text-blue-900 focus:ring-blue-600 cursor-pointer"
@@ -921,10 +963,10 @@ export default function AdminPersonasPage() {
                               : "bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700"
                           }`}
                         >
-                          {inicialApellidoPaterno(p.nombresApellidos)}
+                          {inicialPersona(p)}
                         </span>
                         <div className="min-w-0">
-                          <p className="font-semibold text-slate-900 dark:text-white truncate max-w-[240px]">{p.nombresApellidos}</p>
+                          <p className="font-semibold text-slate-900 dark:text-white truncate max-w-[240px]">{nombreCompleto(p)}</p>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">{p.cedulaIdentidad}</p>
                           {incompleto && (
                             <p className="mt-0.5 text-[10px] font-bold text-red-700 dark:text-red-300">
@@ -1081,11 +1123,59 @@ export default function AdminPersonasPage() {
                     </select>
                   </label>
 
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Nombres y apellidos *
-                    <input value={txt(form, "nombresApellidos")} onChange={(e) => set("nombresApellidos", e.target.value)} className={inp} />
-                    {err("nombresApellidos") && <span className={errMsg}>{err("nombresApellidos")}</span>}
-                  </label>
+                  <div className="sm:col-span-2 grid sm:grid-cols-3 gap-3">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Apellido paterno
+                      <input
+                        value={txt(form, "apPaterno")}
+                        onChange={(e) => set("apPaterno", e.target.value)}
+                        className={inp}
+                        placeholder="MENDOZA"
+                      />
+                      {err("apPaterno") ? (
+                        <span className={errMsg}>{err("apPaterno")}</span>
+                      ) : apPaternoConEspacios ? (
+                        <span className={errMsg}>Debe ser una sola palabra (sin espacios)</span>
+                      ) : null}
+                    </label>
+
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Apellido materno
+                      <input
+                        value={txt(form, "apMaterno")}
+                        onChange={(e) => set("apMaterno", e.target.value)}
+                        className={inp}
+                        placeholder="RAMOS"
+                      />
+                      {err("apMaterno") ? (
+                        <span className={errMsg}>{err("apMaterno")}</span>
+                      ) : apMaternoConEspacios ? (
+                        <span className={errMsg}>Debe ser una sola palabra (sin espacios)</span>
+                      ) : null}
+                    </label>
+
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Nombre(s)
+                      <input
+                        value={txt(form, "nombre")}
+                        onChange={(e) => set("nombre", e.target.value)}
+                        className={inp}
+                        placeholder="CARLOS ALBERTO"
+                      />
+                      {err("nombre") ? (
+                        <span className={errMsg}>{err("nombre")}</span>
+                      ) : nombreConExceso ? (
+                        <span className={errMsg}>Máximo {MAX_PALABRAS_NOMBRE} palabras</span>
+                      ) : null}
+                      <span className={`mt-1 block text-[11px] font-bold ${nombreConExceso ? "text-red-600 dark:text-red-400" : "text-slate-500 dark:text-slate-400"}`}>
+                        {palabrasNombre} / {MAX_PALABRAS_NOMBRE} palabras
+                      </span>
+                    </label>
+
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 sm:col-span-3">
+                      Cualquiera de los tres campos puede ir vacío, pero no los tres a la vez.
+                    </p>
+                  </div>
 
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
                     <span className="inline-flex items-center gap-1.5">
@@ -1351,7 +1441,7 @@ export default function AdminPersonasPage() {
               </p>
             ) : (
               <p className="text-sm text-slate-600 dark:text-slate-400">
-                ¿Está seguro de eliminar a <b>{editando!.nombresApellidos}</b> ({editando!.cedulaIdentidad})?
+                ¿Está seguro de eliminar a <b>{nombreCompleto(editando!)}</b> ({editando!.cedulaIdentidad})?
               </p>
             )}
 

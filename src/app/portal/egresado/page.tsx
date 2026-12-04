@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { validarSectorOtro } from "@/lib/sectorOtro";
 import AvisoProteccionDatos from "@/components/AvisoProteccionDatos";
 import InfoTooltip from "@/components/InfoTooltip";
+import { nombreCompleto } from "@/lib/nombrePersona";
 
 interface SolicitudPropia {
   id: number;
@@ -161,7 +162,7 @@ export default function EgresadoPortal() {
               Portal del Egresado
             </span>
             <h1 className="font-black text-lg text-slate-900 dark:text-white flex items-center gap-2">
-              {data.nombresApellidos}
+              {nombreCompleto(data)}
               <InfoTooltip
                 align="left"
                 side="bottom"
@@ -175,7 +176,7 @@ export default function EgresadoPortal() {
           </a>
         </div>
         <div className="grid sm:grid-cols-2 gap-3">
-          <label className={lbl}>Nombres y apellidos<input value={data.nombresApellidos} disabled className={`w-full mt-1 border rounded-lg px-2 py-2 text-sm ${K}`} /></label>
+          <label className={lbl}>Nombres y apellidos<input value={nombreCompleto(data)} disabled className={`w-full mt-1 border rounded-lg px-2 py-2 text-sm ${K}`} /></label>
           <label className={lbl}>Cédula<input value={data.cedulaIdentidad} disabled className={`w-full mt-1 border rounded-lg px-2 py-2 text-sm ${K}`} /></label>
           <label className={lbl}>Género<input value={data.genero} disabled className={`w-full mt-1 border rounded-lg px-2 py-2 text-sm ${K}`} /></label>
           <label className={lbl}>Año de egreso<input value={data.anioEgreso||""} disabled className={`w-full mt-1 border rounded-lg px-2 py-2 text-sm ${K}`} /></label>

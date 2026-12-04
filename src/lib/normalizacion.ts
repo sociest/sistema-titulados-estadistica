@@ -15,8 +15,19 @@ export function aMayusculasLimpias(valor: string): string {
     .toLocaleUpperCase("es-BO");
 }
 
-/** Limpia acentos, puntos, guiones y espacios únicamente para buscar claves en diccionarios. */
-function claveDiccionario(valor: string): string {
+/** Máximo de palabras permitido en los nombres de pila (`personas.nombre`). */
+export const MAX_PALABRAS_NOMBRE = 5;
+
+/**
+ * Normaliza una de las tres partes del nombre (apellido paterno, materno o nombres):
+ * MAYÚSCULAS limpias, sin espacios dobles ni al inicio/fin. Es la misma regla que
+ * aplica el disparador SQL de la migración 0015.
+ */
+export function normalizarParteNombre(valor: unknown): string {
+  return aMayusculasLimpias(String(valor ?? ""));
+}
+
+/** Limpia acentos, puntos, guiones y espacios únicamente para buscar claves en diccionarios. */function claveDiccionario(valor: string): string {
   return valor
     .trim()
     .toLowerCase()

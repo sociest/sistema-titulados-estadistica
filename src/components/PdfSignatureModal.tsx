@@ -23,7 +23,11 @@ export interface PdfPreviewResult {
 interface PdfSignatureModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onGeneratePreview: (cargo: string, nombre: string) => Promise<PdfPreviewResult | null>;
+  onGeneratePreview: (
+    gradoAcademico: string,
+    nombre: string,
+    cargoInstitucion: string
+  ) => Promise<PdfPreviewResult | null>;
   vista?: "TITULADOS" | "EGRESADOS" | "COMPARATIVO";
   aviso?: string;
 }
@@ -35,15 +39,21 @@ export default function PdfSignatureModal({
   vista = "TITULADOS",
   aviso,
 }: PdfSignatureModalProps) {
-  const [cargo, setCargo] = useState<string>("");
-  const [cargoOtro, setCargoOtro] = useState<string>("");
+  const [grado, setGrado] = useState<string>("");
+  const [gradoOtro, setGradoOtro] = useState<string>("");
   const [nombre, setNombre] = useState<string>("");
+  const [cargoInstitucion, setCargoInstitucion] = useState<string>("");
+  const [cargoInstitucionOtro, setCargoInstitucionOtro] = useState<string>("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>("");
   const [preview, setPreview] = useState<PdfPreviewResult | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
-  const CARGO_OPTIONS = ["Lic.", "M. Sc.", "Ph. D.", "Otro"] as const;
+  const GRADO_OPTIONS = ["Lic.", "M. Sc.", "Ph. D.", "Otro"] as const;
+  const CARGO_INSTITUCION_OPTIONS = [
+    "Director de la Carrera de Estadística",
+    "Otro",
+  ] as const;
 
   const limpiarPreview = (actual: PdfPreviewResult | null) => {
     if (actual?.blobUrl) {
@@ -72,8 +82,8 @@ export default function PdfSignatureModal({
     const trimmed = value.trim();
     if (!trimmed) return "El nombre completo es obligatorio";
     const words = trimmed.split(/\s+/).filter((w) => w.length > 0);
-    if (words.length < 3) {
-      return "Ingrese Nombre/s, Apellido Paterno y Apellido Materno (mínimo 3 palabras)";
+    if (words.length < 2) {
+      return "Ingrese Nombre y Apellido (mínimo 2 palabras)";
     }
     for (const word of words) {
       if (word.length < 2) {
@@ -83,24 +93,35 @@ export default function PdfSignatureModal({
     return null;
   };
 
-  const validateCargo = (): string | null => {
-    if (!cargo) return "Debe seleccionar un cargo";
-    if (cargo === "Otro" && !cargoOtro.trim()) return "Debe especificar el cargo";
+  const validateGrado = (): string | null => {
+    if (!grado) return "Debe seleccionar un grado académico";
+    if (grado === "Otro" && !gradoOtro.trim()) return "Debe especificar el grado académico";
+    return null;
+  };
+
+  const validateCargoInstitucion = (): string | null => {
+    if (!cargoInstitucion) return "Debe seleccionar un cargo en la institución";
+    if (cargoInstitucion === "Otro" && !cargoInstitucionOtro.trim()) {
+      return "Debe especificar el cargo en la institución";
+    }
     return null;
   };
 
   const handleGeneratePreview = async () => {
     setError("");
-    const cargoError = validateCargo();
+    const gradoError = validateGrado();
     const nombreError = validateNombre(nombre);
-    if (cargoError || nombreError) {
-      setError([cargoError, nombreError].filter(Boolean).join(" · "));
+    const cargoError = validateCargoInstitucion();
+    if (gradoError || nombreError || cargoError) {
+      setError([gradoError, nombreError, cargoError].filter(Boolean).join(" · "));
       return;
     }
-    const cargoFinal = cargo === "Otro" ? cargoOtro.trim() : cargo;
+    const gradoFinal = grado === "Otro" ? gradoOtro.trim() : grado;
+    const cargoFinal =
+      cargoInstitucion === "Otro" ? cargoInstitucionOtro.trim() : cargoInstitucion;
     setLoading(true);
     try {
-      const resultado = await onGeneratePreview(cargoFinal, nombre.trim());
+      const resultado = await onGeneratePreview(gradoFinal, nombre.trim(), cargoFinal);
       if (resultado) {
         setPreview((prev) => {
           limpiarPreview(prev);
@@ -137,7 +158,10 @@ export default function PdfSignatureModal({
   if (!isOpen) return null;
 
   const etiquetaVista = vista === "EGRESADOS" ? "egresados" : vista === "COMPARATIVO" ? "titulados y egresados" : "titulados";
-  const cargoFinalDisplay = cargo === "Otro" ? cargoOtro.trim() : cargo;
+  const gradoFinalDisplay = grado === "Otro" ? gradoOtro.trim() : grado;
+  const cargoInstitucionFinalDisplay =
+    cargoInstitucion === "Otro" ? cargoInstitucionOtro.trim() : cargoInstitucion;
+  const linea1Preview = [gradoFinalDisplay, nombre.trim()].filter(Boolean).join(" ");
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
@@ -169,7 +193,7 @@ export default function PdfSignatureModal({
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {preview
-                  ? `Firmante: ${cargoFinalDisplay} ${nombre.trim()} · Verifique el documento antes de imprimir o descargar`
+                  ? `Firmante: ${linea1Preview} · ${cargoInstitucionFinalDisplay} · Verifique el documento antes de imprimir o descargar`
                   : `Firma obligatoria para generar la vista previa formal (solo selección: ${etiquetaVista})`}
               </p>
             </div>
@@ -245,23 +269,23 @@ export default function PdfSignatureModal({
                 </div>
               )}
 
-              {/* Cargo */}
+              {/* Grado Académico */}
               <div>
                 <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">
-                  Cargo <span className="text-red-500">*</span>
+                  Grado Académico <span className="text-red-500">*</span>
                 </label>
                 <div className="grid grid-cols-2 gap-2">
-                  {CARGO_OPTIONS.map((option) => (
+                  {GRADO_OPTIONS.map((option) => (
                     <button
                       key={option}
                       type="button"
                       onClick={() => {
-                        setCargo(option);
-                        if (option !== "Otro") setCargoOtro("");
+                        setGrado(option);
+                        if (option !== "Otro") setGradoOtro("");
                       }}
                       disabled={loading}
                       className={`px-3 py-2 rounded-lg text-sm font-medium border-2 transition ${
-                        cargo === option
+                        grado === option
                           ? "border-blue-700 bg-blue-50 dark:bg-blue-950 text-blue-900 dark:text-blue-200"
                           : "border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-400 dark:hover:border-slate-500"
                       }`}
@@ -270,12 +294,12 @@ export default function PdfSignatureModal({
                     </button>
                   ))}
                 </div>
-                {cargo === "Otro" && (
+                {grado === "Otro" && (
                   <input
                     type="text"
-                    value={cargoOtro}
-                    onChange={(e) => setCargoOtro(e.target.value)}
-                    placeholder="Especifique el cargo"
+                    value={gradoOtro}
+                    onChange={(e) => setGradoOtro(e.target.value)}
+                    placeholder="Especifique el grado académico"
                     disabled={loading}
                     className="mt-2 w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
@@ -290,7 +314,7 @@ export default function PdfSignatureModal({
                   </span>
                   <InfoTooltip
                     icon="help"
-                    content="Ingrese Nombre/s, Apellido Paterno y Apellido Materno tal como figurarán en la carátula y firma del informe."
+                    content="Ingrese Nombre y Apellido (mínimo 2 palabras) tal como figurarán en la firma del informe."
                   />
                 </label>
                 <div className="relative">
@@ -299,10 +323,75 @@ export default function PdfSignatureModal({
                     type="text"
                     value={nombre}
                     onChange={(e) => setNombre(e.target.value)}
-                    placeholder="Nombre/s Ap Paterno Ap Materno"
+                    placeholder="Nombre/s y Apellido/s"
                     disabled={loading}
                     className="w-full px-10 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
+                </div>
+              </div>
+
+              {/* Cargo en la institución */}
+              <div>
+                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">
+                  Cargo en la institución <span className="text-red-500">*</span>
+                </label>
+                <div className="space-y-2">
+                  {CARGO_INSTITUCION_OPTIONS.map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      onClick={() => {
+                        setCargoInstitucion(option);
+                        if (option !== "Otro") setCargoInstitucionOtro("");
+                      }}
+                      disabled={loading}
+                      className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium border-2 transition ${
+                        cargoInstitucion === option
+                          ? "border-blue-700 bg-blue-50 dark:bg-blue-950 text-blue-900 dark:text-blue-200"
+                          : "border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-400 dark:hover:border-slate-500"
+                      }`}
+                    >
+                      {option}
+                    </button>
+                  ))}
+                </div>
+                {cargoInstitucion === "Otro" && (
+                  <input
+                    type="text"
+                    value={cargoInstitucionOtro}
+                    onChange={(e) => setCargoInstitucionOtro(e.target.value)}
+                    placeholder="Especifique el cargo en la institución"
+                    disabled={loading}
+                    className="mt-2 w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                )}
+              </div>
+
+              {/* Visualización en tiempo real de la firma */}
+              <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-4 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
+                  Vista previa de la firma
+                </p>
+                <div className="pt-2 text-center">
+                  <div className="w-52 mx-auto border-t border-slate-700 dark:border-slate-300 mb-1.5" />
+                  <p
+                    className={`text-sm font-bold leading-snug ${
+                      linea1Preview
+                        ? "text-slate-900 dark:text-white"
+                        : "text-slate-400 dark:text-slate-500 italic font-normal"
+                    }`}
+                  >
+                    {linea1Preview || "Grado Académico Nombre Completo"}
+                  </p>
+                  <p
+                    className={`text-xs leading-snug mt-0.5 ${
+                      cargoInstitucionFinalDisplay
+                        ? "text-slate-700 dark:text-slate-300"
+                        : "text-slate-400 dark:text-slate-500 italic"
+                    }`}
+                  >
+                    {cargoInstitucionFinalDisplay || "Cargo en la institución"}
+                  </p>
                 </div>
               </div>
 

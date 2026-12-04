@@ -14,8 +14,9 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const firmaSchema = z.object({
-  cargo: z.string().trim().min(1, "Cargo obligatorio").max(120, "Cargo demasiado largo"),
+  grado: z.string().trim().min(1, "Grado académico obligatorio").max(80, "Grado académico demasiado largo"),
   nombre: z.string().trim().min(1, "Nombre obligatorio").max(120, "Nombre demasiado largo"),
+  cargo: z.string().trim().min(1, "Cargo en la institución obligatorio").max(120, "Cargo demasiado largo"),
 });
 
 /**
@@ -83,10 +84,11 @@ export async function GET(req: NextRequest) {
     const vista = (sp.get("vista") ?? "TITULADOS").toUpperCase();
     const conDetalle = sp.get("conDetalle") === "1";
 
-    // Exige firma institucional obligatoria (cargo y nombre completos).
+    // Exige firma institucional obligatoria (grado académico, nombre y cargo en la institución).
     const checkFirma = firmaSchema.safeParse({
-      cargo: sp.get("cargo") ?? "",
+      grado: sp.get("grado") ?? "",
       nombre: sp.get("nombre") ?? "",
+      cargo: sp.get("cargo") ?? "",
     });
     if (!checkFirma.success) {
       return NextResponse.json(
@@ -276,7 +278,9 @@ export async function GET(req: NextRequest) {
         ? db
             .select({
               cedulaIdentidad: personas.cedulaIdentidad,
-              nombresApellidos: personas.nombresApellidos,
+              apPaterno: personas.apPaterno,
+              apMaterno: personas.apMaterno,
+              nombre: personas.nombre,
               tipo: personas.tipo,
               anioTitulacion: personas.anioTitulacion,
               modalidadTitulacion: personas.modalidadTitulacion,
@@ -285,7 +289,7 @@ export async function GET(req: NextRequest) {
             })
             .from(personas)
             .where(whereVista)
-            .orderBy(personas.nombresApellidos)
+            .orderBy(personas.apPaterno, personas.apMaterno, personas.nombre)
             .limit(601)
         : Promise.resolve([]),
       // Cohortes de Egresados (para COMPARATIVO y vista EGRESADOS individual) — incluir "Sin año"

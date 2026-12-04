@@ -8,6 +8,7 @@ import { registrarAuditoria } from "@/lib/auditoria";
 import { revocarSesionesDePersona } from "@/lib/sesiones";
 import { primerErrorZod as zodPrimerError } from "@/lib/validaciones";
 import { invalidarCacheDashboard } from "@/lib/cacheDashboard";
+import { nombreCompleto } from "@/lib/nombrePersona";
 
 export const dynamic = "force-dynamic";
 
@@ -76,7 +77,9 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     const filas = await db
       .select({
         id: personas.id,
-        nombresApellidos: personas.nombresApellidos,
+        apPaterno: personas.apPaterno,
+        apMaterno: personas.apMaterno,
+        nombre: personas.nombre,
         cedulaIdentidad: personas.cedulaIdentidad,
         estadoRegistro: personas.estadoRegistro,
       })
@@ -126,7 +129,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       idUsuario: sesion?.sub ?? null,
       detalles:
         (esValidar ? "Validación" : "Rechazo") +
-        ` de la solicitud pública de ${persona.nombresApellidos} (CI ${persona.cedulaIdentidad})` +
+        ` de la solicitud pública de ${nombreCompleto(persona)} (CI ${persona.cedulaIdentidad})` +
         (motivo ? ` · motivo: ${motivo}` : ""),
       datosAnteriores: { estadoRegistro: persona.estadoRegistro },
       datosNuevos: { estadoRegistro: esValidar ? "VALIDADO" : "RECHAZADO" },

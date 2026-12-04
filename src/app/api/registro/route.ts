@@ -12,6 +12,7 @@ import {
 import { crearVerificacion } from "@/lib/verificacion";
 import { enviarCorreoVerificacion } from "@/lib/correo";
 import { registrarIntento, verificarLimite } from "@/lib/rateLimit";
+import { nombreCompleto } from "@/lib/nombrePersona";
 import { ipDesde } from "@/lib/auditoria";
 import { verificarTurnstile } from "@/lib/turnstile";
 
@@ -162,7 +163,7 @@ export async function POST(req: NextRequest) {
 
     const envio = await enviarCorreoVerificacion({
       destino: creado.correoElectronico!,
-      nombre: creado.nombresApellidos,
+      nombre: nombreCompleto(creado),
       token,
     });
 
@@ -182,7 +183,7 @@ export async function POST(req: NextRequest) {
       entidad: "personas",
       entidadId: creado.id,
       idUsuario: null,
-      detalles: `Alta pública PENDIENTE de ${creado.nombresApellidos} (CI ${ci}) · correo enviado: ${envio.enviado ? "sí" : "no"} (${envio.motivo ?? "ok"})`,
+      detalles: `Alta pública PENDIENTE de ${nombreCompleto(creado)} (CI ${ci}) · correo enviado: ${envio.enviado ? "sí" : "no"} (${envio.motivo ?? "ok"})`,
       req,
     });
 

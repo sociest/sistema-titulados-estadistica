@@ -7,6 +7,7 @@ import { registrarAuditoria } from "@/lib/auditoria";
 import { revocarSesionesDePersona } from "@/lib/sesiones";
 import { invalidarCacheDashboard } from "@/lib/cacheDashboard";
 import { eliminarPersonasConArchivos } from "@/lib/personasBorrado";
+import { nombreCompleto } from "@/lib/nombrePersona";
 
 export const dynamic = "force-dynamic";
 
@@ -162,7 +163,7 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
         entidad: "personas",
         entidadId: n,
         idUsuario: sesion?.sub ?? null,
-        detalles: `Reactivación de ${persona.nombresApellidos} (CI ${persona.cedulaIdentidad}) · baja anterior: ${persona.motivoBaja ?? "sin motivo"}`,
+        detalles: `Reactivación de ${nombreCompleto(persona)} (CI ${persona.cedulaIdentidad}) · baja anterior: ${persona.motivoBaja ?? "sin motivo"}`,
         datosAnteriores: {
           activo: false,
           eliminadoEn: persona.eliminadoEn,
@@ -194,7 +195,7 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
       entidad: "personas",
       entidadId: n,
       idUsuario: idAdmin,
-      detalles: `Eliminación de ${persona.nombresApellidos} (CI ${persona.cedulaIdentidad}) · motivo: ${motivo}`,
+      detalles: `Eliminación de ${nombreCompleto(persona)} (CI ${persona.cedulaIdentidad}) · motivo: ${motivo}`,
       datosAnteriores: persona,
       datosNuevos: { eliminado: true, motivo },
       req,

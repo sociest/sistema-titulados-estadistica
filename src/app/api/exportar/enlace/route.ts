@@ -75,6 +75,7 @@ export async function POST(req: NextRequest) {
       "incluirBajas",
       "vista",
       "conDetalle",
+      "grado",
       "cargo",
       "nombre",
     ]);

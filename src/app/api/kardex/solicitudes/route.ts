@@ -8,6 +8,7 @@ import { ipDesde, registrarAuditoria } from "@/lib/auditoria";
 import { enviarCorreoTitulado } from "@/lib/correo";
 import { revocarSesionesDePersona } from "@/lib/sesiones";
 import { invalidarCacheDashboard } from "@/lib/cacheDashboard";
+import { nombreCompleto } from "@/lib/nombrePersona";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,9 @@ export async function GET(req: NextRequest) {
       id: solicitudTitulado.id,
       ci: solicitudTitulado.ci,
       fechaSolicitud: solicitudTitulado.fechaSolicitud,
-      nombreSolicitante: personas.nombresApellidos,
+      apPaterno: personas.apPaterno,
+      apMaterno: personas.apMaterno,
+      nombre: personas.nombre,
     }).from(solicitudTitulado)
       .innerJoin(personas, eq(personas.cedulaIdentidad, solicitudTitulado.ci))
       .where(eq(solicitudTitulado.estado, "PENDIENTE"))
@@ -30,6 +33,7 @@ export async function GET(req: NextRequest) {
       : [];
     return NextResponse.json(pendientes.map((solicitud) => ({
       ...solicitud,
+      nombreSolicitante: nombreCompleto(solicitud),
       documentos: documentos.filter((documento) => documento.solicitudId === solicitud.id),
     })));
   } catch (error) {
@@ -113,9 +117,13 @@ export async function PATCH(req: NextRequest) {
           .returning({
             id: personas.id,
             correo: personas.correoElectronico,
-            nombre: personas.nombresApellidos,
+            apPaterno: personas.apPaterno,
+            apMaterno: personas.apMaterno,
+            nombre: personas.nombre,
           });
-        personaPromovida = promovida ?? null;
+        personaPromovida = promovida
+          ? { id: promovida.id, correo: promovida.correo, nombre: nombreCompleto(promovida) }
+          : null;
       }
 
       return row;

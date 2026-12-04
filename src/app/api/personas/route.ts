@@ -12,6 +12,7 @@ import { personaAdminSchema, personaAutogestionSchema, primerErrorZod } from "@/
 import { invalidarCacheDashboard } from "@/lib/cacheDashboard";
 import { hashPasswordAsync } from "@/lib/password";
 import { eliminarPersonasConArchivos } from "@/lib/personasBorrado";
+import { nombreCompleto } from "@/lib/nombrePersona";
 
 export const dynamic = "force-dynamic";
 
@@ -69,9 +70,10 @@ export async function GET(req: NextRequest) {
         }
       }
 
-      return NextResponse.json(rows[0], {
-        headers: { "Cache-Control": "no-store, max-age=0" },
-      });
+      return NextResponse.json(
+        { ...rows[0], nombreCompleto: nombreCompleto(rows[0]) },
+        { headers: { "Cache-Control": "no-store, max-age=0" } }
+      );
     }
 
     const denegado = await exigirAdminOKardex(req);
@@ -124,17 +126,27 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // Búsqueda por nombre o CI. Se limita a 80 caracteres y se neutralizan los comodines
-    // de ILIKE (`%` y `_`) para que un usuario no pueda provocar un escaneo completo de
-    // la tabla ni romper los ILIKE con una secuencia sin escapar. El LIKE se construye
-    // con parámetros, así que no hay inyección SQL, pero el comodín sí tenía sentido
-    // acotarlo.
+    // Nombre completo calculado: apellidos primero, luego nombres (misma regla que el
+    // helper `nombreCompleto`). Se usa para buscar y ordenar sin depender de la columna
+    // generada `nombre_completo`, que Drizzle 0.33 no declara en el esquema.
+    const exprNombreCompleto = sql`btrim(regexp_replace(
+      btrim(coalesce(${personas.apPaterno}, '')) || ' ' ||
+      btrim(coalesce(${personas.apMaterno}, '')) || ' ' ||
+      btrim(coalesce(${personas.nombre}, '')),
+      '\\s+', ' ', 'g'
+    ))`;
+
+    // Búsqueda por nombre completo o CI. Se limita a 80 caracteres y se neutralizan los
+    // comodines de ILIKE (`%` y `_`) para que un usuario no pueda provocar un escaneo
+    // completo de la tabla ni romper los ILIKE con una secuencia sin escapar. El LIKE se
+    // construye con parámetros, así que no hay inyección SQL, pero el comodín sí tenía
+    // sentido acotarlo.
     const q = sp.get("q")?.trim().slice(0, 80);
     if (q) {
       const patron = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
       conds.push(
         or(
-          ilike(personas.nombresApellidos, patron),
+          sql`${exprNombreCompleto} ILIKE ${patron}`,
           ilike(personas.cedulaIdentidad, patron)
         )!
       );
@@ -157,11 +169,6 @@ export async function GET(req: NextRequest) {
     const ordenParam = sp.get("orden") ?? "default"; // Retrocompatibilidad
     const esDesc = sp.get("dir") === "desc";
 
-    // Extracción de apellido paterno y materno desde `nombresApellidos` (formato: Nombres ApPat ApMat)
-    const exprTokens = sql`regexp_split_to_array(trim(${personas.nombresApellidos}), '\\s+')`;
-    const exprLen = sql`coalesce(array_length(${exprTokens}, 1), 0)`;
-    const exprApPat = sql`lower(coalesce(case when ${exprLen} >= 3 then (${exprTokens})[${exprLen} - 1] when ${exprLen} = 2 then (${exprTokens})[2] else (${exprTokens})[1] end, ''))`;
-    const exprApMat = sql`lower(coalesce(case when ${exprLen} >= 3 then (${exprTokens})[${exprLen}] else '' end, ''))`;
     const dirFn = (col: Parameters<typeof asc>[0]) => (esDesc ? desc(col) : asc(col));
 
     let orderByClauses;
@@ -177,7 +184,11 @@ export async function GET(req: NextRequest) {
         const esDescCriterio = c.dir === "desc";
         switch (c.columna) {
           case "persona":
-            return [esDescCriterio ? desc(exprApPat) : asc(exprApPat), esDescCriterio ? desc(exprApMat) : asc(exprApMat)];
+            return [
+              esDescCriterio ? desc(personas.apPaterno) : asc(personas.apPaterno),
+              esDescCriterio ? desc(personas.apMaterno) : asc(personas.apMaterno),
+              esDescCriterio ? desc(personas.nombre) : asc(personas.nombre),
+            ];
           case "tipo":
             return [esDescCriterio
               ? sql`CASE WHEN ${personas.tipo} = 'EGRESADO' THEN 0 ELSE 1 END`
@@ -196,14 +207,15 @@ export async function GET(req: NextRequest) {
       // Desempate final siempre: creadoEn ASC, id ASC
       orderByClauses.push(asc(personas.creadoEn), asc(personas.id));
     } else if (ordenParam === "persona" || ordenParam === "nombre") {
-      orderByClauses = [dirFn(exprApPat), dirFn(exprApMat), asc(personas.creadoEn), asc(personas.id)];
+      orderByClauses = [dirFn(personas.apPaterno), dirFn(personas.apMaterno), dirFn(personas.nombre), asc(personas.creadoEn), asc(personas.id)];
     } else if (ordenParam === "tipo") {
       orderByClauses = [
         esDesc
           ? sql`CASE WHEN ${personas.tipo} = 'EGRESADO' THEN 0 ELSE 1 END`
           : sql`CASE WHEN ${personas.tipo} = 'TITULADO' THEN 0 ELSE 1 END`,
-        asc(exprApPat),
-        asc(exprApMat),
+        asc(personas.apPaterno),
+        asc(personas.apMaterno),
+        asc(personas.nombre),
         asc(personas.creadoEn),
         asc(personas.id),
       ];
@@ -211,7 +223,9 @@ export async function GET(req: NextRequest) {
       orderByClauses = [
         esDesc ? sql`${personas.anioTitulacion} DESC NULLS LAST` : sql`${personas.anioTitulacion} ASC NULLS LAST`,
         dirFn(sql`coalesce(${personas.modalidadTitulacion}::text, ${personas.planeaTitularse}::text, '')`),
-        asc(exprApPat),
+        asc(personas.apPaterno),
+        asc(personas.apMaterno),
+        asc(personas.nombre),
         asc(personas.creadoEn),
         asc(personas.id),
       ];
@@ -219,17 +233,20 @@ export async function GET(req: NextRequest) {
       orderByClauses = [
         dirFn(sql`coalesce(${personas.estadoLaboral}::text, '')`),
         dirFn(sql`coalesce(${personas.sectorTrabajo}::text, '')`),
-        asc(exprApPat),
+        asc(personas.apPaterno),
+        asc(personas.apMaterno),
+        asc(personas.nombre),
         asc(personas.creadoEn),
         asc(personas.id),
       ];
     } else {
       // Orden predeterminado: Titulados primero, luego Egresados; dentro de cada grupo por
-      // apellido paterno, apellido materno y registro más antiguo primero.
+      // apellido paterno, apellido materno, nombres y registro más antiguo primero.
       orderByClauses = [
         sql`CASE WHEN ${personas.tipo} = 'TITULADO' THEN 0 ELSE 1 END`,
-        asc(exprApPat),
-        asc(exprApMat),
+        asc(personas.apPaterno),
+        asc(personas.apMaterno),
+        asc(personas.nombre),
         asc(personas.creadoEn),
         asc(personas.id),
       ];
@@ -257,7 +274,7 @@ export async function GET(req: NextRequest) {
     ]);
 
     return NextResponse.json({
-      filas,
+      filas: filas.map((f) => ({ ...f, nombreCompleto: nombreCompleto(f) })),
       total,
       pagina,
       perPage,
@@ -307,7 +324,13 @@ export async function POST(req: NextRequest) {
 
     const ci = datos.cedulaIdentidad.trim().toUpperCase();
     const duplicado = await db
-      .select({ id: personas.id, nombre: personas.nombresApellidos, activo: personas.activo })
+      .select({
+        id: personas.id,
+        apPaterno: personas.apPaterno,
+        apMaterno: personas.apMaterno,
+        nombre: personas.nombre,
+        activo: personas.activo,
+      })
       .from(personas)
       .where(eq(personas.cedulaIdentidad, ci))
       .limit(1);
@@ -315,7 +338,7 @@ export async function POST(req: NextRequest) {
     if (duplicado.length && duplicado[0]!.activo) {
       return NextResponse.json(
         {
-          error: `La cédula ${ci} ya está registrada a nombre de ${duplicado[0]!.nombre}. La cédula debe ser única.`,
+          error: `La cédula ${ci} ya está registrada a nombre de ${nombreCompleto(duplicado[0]!)}. La cédula debe ser única.`,
           codigo: "CI_DUPLICADA",
         },
         { status: 409 }
@@ -426,7 +449,9 @@ export async function PATCH(req: NextRequest) {
     // baja lógica, supresión o cédula).
     const CAMPOS_ADMIN_EDITABLES = [
       "tipo",
-      "nombresApellidos",
+      "apPaterno",
+      "apMaterno",
+      "nombre",
       "genero",
       "anioEgreso",
       "anioTitulacion",
@@ -684,7 +709,7 @@ export async function DELETE(req: NextRequest) {
 
     const resumenNombres = encontradas
       .slice(0, 10)
-      .map((p) => `${p.nombresApellidos} (${p.cedulaIdentidad})`)
+      .map((p) => `${nombreCompleto(p)} (${p.cedulaIdentidad})`)
       .join(", ");
 
     await registrarAuditoria({
@@ -696,7 +721,7 @@ export async function DELETE(req: NextRequest) {
       datosAnteriores: encontradas.map((p) => ({
         id: p.id,
         ci: p.cedulaIdentidad,
-        nombresApellidos: p.nombresApellidos,
+        nombresApellidos: nombreCompleto(p),
         tipo: p.tipo,
       })),
       datosNuevos: {

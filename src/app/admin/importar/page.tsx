@@ -58,9 +58,12 @@ interface DatosResolucion {
 
 const COLUMNAS_PLANTILLA = [
   "tipo",
-  "nombres_apellidos",
+  "ap_paterno",
+  "ap_materno",
+  "nombre",
   "cedula_identidad",
   "genero",
+  "anio_egreso",
   "anio_titulacion",
   "modalidad_titulacion",
   "area_especializacion",
@@ -81,54 +84,29 @@ const COLUMNAS_PLANTILLA = [
   "observaciones",
 ];
 
-const FILAS_EJEMPLO = [
+const FILAS_EJEMPLO: (string | number)[][] = [
   [
     "TITULADO",
-    "BENSON FLORES MENDEZ",
+    "FLORES",
+    "MENDEZ",
+    "BENSON",
     "99999901",
     "MASCULINO",
+    2020,
     2021,
     "TESIS",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
+    ...Array(16).fill(""),
   ],
   [
     "EGRESADO",
-    "FLOR LOPEZ HURTADO",
+    "LOPEZ",
+    "",
+    "FLOR",
     "99999902",
     "FEMENINO",
+    2022,
     "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
+    ...Array(17).fill(""),
   ],
 ];
 
@@ -243,7 +221,7 @@ export default function AdminImportarPage() {
   const REGLAS_RESUMEN = (
     <ul className="space-y-1.5 list-disc pl-4">
       <li>
-        <b>Obligatorios:</b> tipo (TITULADO/EGRESADO), nombres_apellidos, cedula_identidad y genero.
+        <b>Obligatorios:</b> tipo (TITULADO/EGRESADO), cédula, género y al menos un campo del nombre: ap_paterno, ap_materno o nombre. Los archivos con la columna antigua nombres_apellidos también se aceptan y se separan automáticamente.
       </li>
       <li>
         <b>Normalización:</b> convierte texto a MAYÚSCULAS preservando Ñ, tildes y siglas de modalidad (EG, TG/TD, PG).

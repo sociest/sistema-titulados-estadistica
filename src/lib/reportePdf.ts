@@ -1,4 +1,5 @@
 import PDFDocument from "pdfkit";
+import { nombreCompleto } from "./nombrePersona";
 
 /**
  * Generación del reporte PDF del dashboard, EN MEMORIA.
@@ -24,8 +25,9 @@ export interface KpiReporte {
 }
 
 export interface FirmaReporte {
-  cargo: string;
+  grado: string;
   nombre: string;
+  cargo: string;
 }
 
 export interface DatosReporte {
@@ -546,7 +548,7 @@ export function generarReportePdf(datos: DatosReporte): Promise<Buffer> {
           datos.personas.slice(0, 600).map((p, i) => [
             String(i + 1),
             String(p.cedulaIdentidad ?? ""),
-            String(p.nombresApellidos ?? ""),
+            nombreCompleto(p),
             etiqueta(p.tipo, ETIQUETAS),
             String(p.anioTitulacion ?? "—"),
             String(p.modalidadTitulacion ?? etiqueta(p.sectorTrabajo, ETIQUETAS) ?? "—"),
@@ -737,7 +739,7 @@ export function generarReportePdf(datos: DatosReporte): Promise<Buffer> {
           datos.personas.slice(0, 600).map((p, i) => [
             String(i + 1),
             String(p.cedulaIdentidad ?? ""),
-            String(p.nombresApellidos ?? ""),
+            nombreCompleto(p),
             etiqueta(p.tipo, ETIQUETAS),
             String(p.anioTitulacion ?? "—"),
             String(p.modalidadTitulacion ?? etiqueta(p.sectorTrabajo, ETIQUETAS) ?? "—"),
@@ -769,17 +771,18 @@ export function generarReportePdf(datos: DatosReporte): Promise<Buffer> {
     // ── Espaciado dinámico y prudente para la firma ────────────────────────────
     // Espacio mínimo garantizado para firmar (≈ 3 saltos de línea con interlineado 1.5)
     const ESPACIO_FIRMA_PT = 56;
-    // Altura total del bloque de firma (línea + nombre + aire)
-    const ALTO_BLOQUE_FIRMA = 82;
+    // Altura total del bloque de firma (línea + 2 líneas de texto + aire)
+    const ALTO_BLOQUE_FIRMA = 92;
     // Límite superior del pie de página (donde empieza el footer gris)
     const Y_LIMITE_PIE = doc.page.height - 44;
 
-    // Nota ámbar (generada automáticamente)
+    // Nota aclaratoria (generada automáticamente): fuente negra, 1 pt menor (6pt) y en cursiva
     doc.moveDown(0.8);
-    doc.fillColor(AMBAR).fontSize(7).text(
+    doc.fillColor("#000000").fontSize(6).font("Helvetica-Oblique").text(
       "Documento generado automáticamente desde la base de datos del sistema. Los indicadores se calculan sobre los registros vigentes al momento de la emisión.",
       M, doc.y, { width: ANCHO, align: "left" }
     );
+    doc.font("Helvetica");
 
     // Dibujar la firma SOLO en la última página, en el flujo normal (no en el footer)
     if (datos.firma) {
@@ -794,18 +797,21 @@ export function generarReportePdf(datos: DatosReporte): Promise<Buffer> {
       // Recalcular en la página actual (puede ser la nueva)
       const yActual = doc.y;
       // Posición de la línea: al menos ESPACIO_FIRMA_PT debajo de la nota,
-      // y si sobra espacio, centrada en la zona inferior (máx. 64pt del límite pie)
+      // y si sobra espacio, centrada en la zona inferior (máx. 70pt del límite pie)
       const yFirmaLinea = Math.min(
-        Y_LIMITE_PIE - 26,
-        Math.max(yActual + ESPACIO_FIRMA_PT, Y_LIMITE_PIE - 64)
+        Y_LIMITE_PIE - 36,
+        Math.max(yActual + ESPACIO_FIRMA_PT, Y_LIMITE_PIE - 70)
       );
 
       const xCentro = doc.page.width / 2;
-      const textoFirma = `${datos.firma.cargo} ${datos.firma.nombre}`.trim();
+      const linea1Firma = `${datos.firma.grado} ${datos.firma.nombre}`.trim();
+      const linea2Firma = datos.firma.cargo.trim();
       doc.strokeColor("#0f172a").lineWidth(1);
       doc.moveTo(xCentro - 120, yFirmaLinea).lineTo(xCentro + 120, yFirmaLinea).stroke();
       doc.fillColor("#0f172a").fontSize(9.5).font("Helvetica-Bold");
-      doc.text(textoFirma, M, yFirmaLinea + 8, { width: ANCHO, align: "center", lineBreak: false });
+      doc.text(linea1Firma, M, yFirmaLinea + 7, { width: ANCHO, align: "center", lineBreak: false });
+      doc.fillColor("#0f172a").fontSize(8.5).font("Helvetica");
+      doc.text(linea2Firma, M, yFirmaLinea + 20, { width: ANCHO, align: "center" });
     }
 
     // ── Pies de página (en todas las páginas) ──────────────────────────────────

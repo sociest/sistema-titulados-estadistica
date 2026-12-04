@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { errorInterno } from "@/lib/guards";
 import { registrarAuditoria } from "@/lib/auditoria";
 import { sumarIntento, validarToken } from "@/lib/verificacion";
+import { nombreCompleto } from "@/lib/nombrePersona";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +53,9 @@ export async function GET(req: NextRequest) {
     const persona = await db
       .select({
         id: personas.id,
-        nombresApellidos: personas.nombresApellidos,
+        apPaterno: personas.apPaterno,
+        apMaterno: personas.apMaterno,
+        nombre: personas.nombre,
         cedulaIdentidad: personas.cedulaIdentidad,
         correoElectronico: personas.correoElectronico,
         estadoRegistro: personas.estadoRegistro,
@@ -73,7 +76,7 @@ export async function GET(req: NextRequest) {
       entidad: "verificacion",
       entidadId: persona[0].id,
       idUsuario: null,
-      detalles: `Correo verificado por ${persona[0].nombresApellidos} (CI ${persona[0].cedulaIdentidad}) · estado del registro: ${persona[0].estadoRegistro}`,
+      detalles: `Correo verificado por ${nombreCompleto(persona[0])} (CI ${persona[0].cedulaIdentidad}) · estado del registro: ${persona[0].estadoRegistro}`,
       req,
     });
 
@@ -83,7 +86,7 @@ export async function GET(req: NextRequest) {
         "Su correo quedó verificado. La Carrera de Estadística revisará su solicitud y " +
         "le notificará cuando su registro sea validado.",
       estado: persona[0].estadoRegistro,
-      nombre: persona[0].nombresApellidos,
+      nombre: nombreCompleto(persona[0]),
     });
   } catch (e) {
     return errorInterno(e, "api/verificar GET");

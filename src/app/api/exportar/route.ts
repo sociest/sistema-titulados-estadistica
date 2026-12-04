@@ -8,6 +8,7 @@ import { aFiltroEnum } from "@/lib/filtros";
 import { registrarAuditoria } from "@/lib/auditoria";
 import { sanearCeldaExportacion } from "@/lib/privacidad";
 import { verificarDescarga } from "@/lib/descargas";
+import { nombreCompleto } from "@/lib/nombrePersona";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -39,6 +40,9 @@ const COLUMNAS_REPORTE = [
   "Observaciones",
   "Carrera",
   "Fecha de Generación",
+  "Apellido Paterno",
+  "Apellido Materno",
+  "Nombre(es)",
 ] as const;
 
 const ANCHOS_COLUMNAS = [
@@ -68,6 +72,9 @@ const ANCHOS_COLUMNAS = [
   { wch: 30 }, // Observaciones
   { wch: 14 }, // Carrera
   { wch: 20 }, // Fecha Generacion
+  { wch: 16 }, // Apellido Paterno
+  { wch: 16 }, // Apellido Materno
+  { wch: 24 }, // Nombre(es)
 ];
 
 function filaReporteArreglo(r: Persona, idx: number, fechaGeneracion: string): string[] {
@@ -75,7 +82,7 @@ function filaReporteArreglo(r: Persona, idx: number, fechaGeneracion: string): s
     String(idx + 1),
     sanearCeldaExportacion(r.tipo),
     sanearCeldaExportacion(r.cedulaIdentidad),
-    sanearCeldaExportacion(r.nombresApellidos),
+    sanearCeldaExportacion(nombreCompleto(r)),
     sanearCeldaExportacion(r.genero),
     sanearCeldaExportacion(r.anioEgreso || "—"),
     sanearCeldaExportacion(r.anioTitulacion || "—"),
@@ -98,6 +105,9 @@ function filaReporteArreglo(r: Persona, idx: number, fechaGeneracion: string): s
     sanearCeldaExportacion(r.observaciones || "—"),
     sanearCeldaExportacion("Estadística"),
     sanearCeldaExportacion(fechaGeneracion),
+    sanearCeldaExportacion(r.apPaterno || "—"),
+    sanearCeldaExportacion(r.apMaterno || "—"),
+    sanearCeldaExportacion(r.nombre || "—"),
   ];
 }
 

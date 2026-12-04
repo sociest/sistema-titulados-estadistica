@@ -126,8 +126,16 @@ export const personas = pgTable(
     // Discriminador de entidad
     tipo: tipoEstudianteEnum("tipo").notNull().default("TITULADO"),
 
+    // ── Nombre separado en tres campos (migración 0015) ───────────────────────
+    // `ap_paterno` y `ap_materno`: una sola palabra o vacío.
+    // `nombre`: nombres de pila, de 0 a 5 palabras.
+    // El nombre visible se compone SIEMPRE con `nombreCompleto()` de
+    // `src/lib/nombrePersona.ts` (apellidos primero, luego nombres).
+    apPaterno: text("ap_paterno").notNull().default(""),
+    apMaterno: text("ap_materno").notNull().default(""),
+    nombre: text("nombre").notNull().default(""),
+
     // ── Campos Kardex Estáticos (Marcados con 'K' - Inmutables) ───────────────
-    nombresApellidos: text("nombres_apellidos").notNull(),
     cedulaIdentidad: varchar("cedula_identidad", { length: 20 }).notNull().unique(),
     nivelEstudio: varchar("nivelestudio", { length: 50 }),
     realizoCursoUltimos3Anos: boolean("realizo_curso_ultimos_3_anios"),
@@ -223,6 +231,24 @@ export const personas = pgTable(
   },
   (table) => ({
     ciSoloDigitos: check("personas_ci_solo_digitos", sql`${table.cedulaIdentidad} ~ '^[0-9]+$'`),
+    // Nombre: cada apellido es una sola palabra (o vacío) y el nombre de pila tiene
+    // como máximo 5 palabras. Al menos una de las tres partes debe existir.
+    apPaternoUnaPalabra: check(
+      "personas_ap_paterno_una_palabra",
+      sql`${table.apPaterno} = btrim(${table.apPaterno}) and ${table.apPaterno} !~ '\\s'`
+    ),
+    apMaternoUnaPalabra: check(
+      "personas_ap_materno_una_palabra",
+      sql`${table.apMaterno} = btrim(${table.apMaterno}) and ${table.apMaterno} !~ '\\s'`
+    ),
+    nombreMaxCincoPalabras: check(
+      "personas_nombre_max_cinco_palabras",
+      sql`${table.nombre} = btrim(${table.nombre}) and ${table.nombre} !~ '\\s{2,}' and (${table.nombre} = '' or cardinality(string_to_array(${table.nombre}, ' ')) <= 5)`
+    ),
+    alMenosUnNombre: check(
+      "personas_al_menos_un_nombre",
+      sql`not (${table.apPaterno} = '' and ${table.apMaterno} = '' and ${table.nombre} = '')`
+    ),
     // Imposibilidad de tener el consentimiento marcado sin fecha, o fecha sin marca:
     // es la regla que hace que el campo no pueda mentir.
     consentimientoCoherente: check(
@@ -231,6 +257,11 @@ export const personas = pgTable(
           or (not ${table.consentimientoOtorgado} and ${table.consentimientoOtorgadoEn} is null)`
     ),
     ciIdx: index("idx_personas_ci").on(table.cedulaIdentidad),
+    apellidosIdx: index("idx_personas_apellidos_nombre").on(
+      table.apPaterno,
+      table.apMaterno,
+      table.nombre
+    ),
     correoLowerIdx: index("idx_personas_correo_lower").using("btree", sql`lower(${table.correoElectronico})`),
     consentimientoIdx: index("idx_personas_consentimiento").on(table.consentimientoOtorgado),
     tipoIdx: index("idx_personas_tipo").on(table.tipo),

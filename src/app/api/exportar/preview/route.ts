@@ -5,6 +5,7 @@ import { eq, and, or, asc, sql, type SQL } from "drizzle-orm";
 import { exigirAdminOKardex, errorInterno } from "@/lib/guards";
 import { aFiltroEnum } from "@/lib/filtros";
 import { sanearReporte } from "@/lib/privacidad";
+import { nombreCompleto } from "@/lib/nombrePersona";
 
 export const dynamic = "force-dynamic";
 
@@ -106,7 +107,7 @@ export async function GET(request: NextRequest) {
         "N°": idx + 1,
         Tipo: r.tipo,
         "Cédula de Identidad (K)": r.cedulaIdentidad,
-        "Nombres y Apellidos (K)": r.nombresApellidos,
+        "Nombres y Apellidos (K)": nombreCompleto(r),
         "Género (K)": r.genero,
         "Año Egreso": r.anioEgreso || "—",
         "Año Titulación (K)": r.anioTitulacion || "—",
@@ -127,6 +128,9 @@ export async function GET(request: NextRequest) {
         Teléfono: r.telefono || "—",
         "Redes Sociales": r.redesSociales || "—",
         Observaciones: r.observaciones || "—",
+        "Apellido Paterno": r.apPaterno || "—",
+        "Apellido Materno": r.apMaterno || "—",
+        "Nombre(es)": r.nombre || "—",
       }))
     );
 

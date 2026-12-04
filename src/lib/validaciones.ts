@@ -1,8 +1,9 @@
 import { z } from "zod";
 import {
-  aMayusculasLimpias,
+  MAX_PALABRAS_NOMBRE,
   normalizarGenero,
   normalizarModalidad,
+  normalizarParteNombre,
   normalizarTipo,
 } from "./normalizacion";
 
@@ -114,12 +115,45 @@ const textoOpcional = (max = 500) =>
     z.string().max(max, `Máximo ${max} caracteres`).nullable().optional()
   );
 
-const personaAdminBase = z.object({
-    tipo: z.preprocess((v) => normalizarTipo(v), tipoEnum),
-    nombresApellidos: z.preprocess(
-      (v) => (typeof v === "string" ? aMayusculasLimpias(v) : v),
-      z.string().min(3, "Nombre muy corto").max(150, "Máximo 150 caracteres")
-    ),
+/**
+ * Una de las tres partes del nombre.
+ *
+ * - `apPaterno` / `apMaterno`: una sola palabra o vacío.
+ * - `nombre`: de 0 a 5 palabras.
+ * Cualquiera puede quedar vacía, pero el objeto completo exige al menos una (ver
+ * `superRefine` de `personaAdminBase`).
+ */
+const parteNombreSchema = (etiqueta: string, unaSolaPalabra: boolean) =>
+  z.preprocess(
+    (v) => (v === null || v === undefined ? "" : normalizarParteNombre(v)),
+    z
+      .string()
+      .max(150, `Máximo 150 caracteres en ${etiqueta}`)
+      .superRefine((v, ctx) => {
+        if (v === "") return;
+        if (unaSolaPalabra) {
+          if (v.includes(" ")) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: `${etiqueta} debe ser una sola palabra (sin espacios)`,
+            });
+          }
+          return;
+        }
+        const palabras = v.split(" ").filter(Boolean).length;
+        if (palabras > MAX_PALABRAS_NOMBRE) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `${etiqueta} admite como máximo ${MAX_PALABRAS_NOMBRE} palabras`,
+          });
+        }
+      })
+  );
+
+const personaAdminBase = z.object({    tipo: z.preprocess((v) => normalizarTipo(v), tipoEnum),
+    apPaterno: parteNombreSchema("El apellido paterno", true),
+    apMaterno: parteNombreSchema("El apellido materno", true),
+    nombre: parteNombreSchema("El nombre", false),
     cedulaIdentidad: z
       .string()
       .trim()
@@ -177,10 +211,17 @@ const personaAdminBase = z.object({
 
 /**
  * Alta manual y corrección por el administrador o Kardex:
- * Solo exige tipo, nombresApellidos, cedulaIdentidad y genero (MASCULINO | FEMENINO).
+ * Solo exige tipo, apPaterno/apMaterno/nombre (al menos uno), cedulaIdentidad y genero (MASCULINO | FEMENINO).
  * El resto puede quedar vacío/nulo para completarse luego (y el listado marca en rojo los que tienen datos faltantes).
  */
 export const personaAdminSchema = personaAdminBase.superRefine((v, ctx) => {
+    if (!v.apPaterno && !v.apMaterno && !v.nombre) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["nombre"],
+        message: "Indique al menos un apellido o el nombre de pila (los tres no pueden quedar vacíos)",
+      });
+    }
     if (v.realizoCursoUltimos3Anos === true && !v.ultimoCurso) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["ultimoCurso"], message: "Indique el nombre del curso" });
     }
@@ -316,7 +357,7 @@ export const personaAutogestionSchema = z
 /**
  * Importación masiva (CSV / Excel).
  *
- * Exige únicamente: `tipo`, `nombresApellidos`, `cedulaIdentidad` y `genero` (`MASCULINO` | `FEMENINO`).
+ * Exige únicamente: `tipo`, los tres campos del nombre (al menos uno), `cedulaIdentidad` y `genero` (`MASCULINO` | `FEMENINO`).
  * Los demás campos pueden venir vacíos (quedan como `null` para su posterior
  * actualización y el sistema los resalta en la tabla de usuarios).
  */
@@ -357,7 +398,9 @@ export const VERSION_AVISO_PRIVACIDAD = "1.0.0";
 export const personaRegistroPublicoSchema = z
   .object({
     tipo: tipoEnum,
-    nombresApellidos: z.string().trim().min(3, "Nombre muy corto").max(150, "Máximo 150 caracteres"),
+    apPaterno: parteNombreSchema("El apellido paterno", true),
+    apMaterno: parteNombreSchema("El apellido materno", true),
+    nombre: parteNombreSchema("El nombre", false),
     cedulaIdentidad: z
       .string()
       .trim()
@@ -425,6 +468,13 @@ export const personaRegistroPublicoSchema = z
   })
   .strict()
   .superRefine((v, ctx) => {
+    if (!v.apPaterno && !v.apMaterno && !v.nombre) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["nombre"],
+        message: "Indique al menos un apellido o el nombre de pila (los tres no pueden quedar vacíos)",
+      });
+    }
     // Mismas reglas condicionales que el alta del administrador (decisión D7).
     if (v.sectorTrabajo === "OTRO" && !v.sectorTrabajoOtro) {
       ctx.addIssue({
