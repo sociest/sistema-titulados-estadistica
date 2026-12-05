@@ -33,7 +33,13 @@ export function CardPublicacion({ n }: { n: NoticiaPublica }) {
     >
       {n.imagenUrl ? (
         <div className="h-40 sm:h-44 overflow-hidden">
-          <img src={n.imagenUrl} alt={n.titulo} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+          <img
+            src={n.imagenUrl}
+            alt={n.titulo}
+            loading="lazy"
+            decoding="async"
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+          />
         </div>
       ) : (
         <div className={`h-40 sm:h-44 flex flex-col items-center justify-center gap-2 text-white bg-gradient-to-br ${esConvocatoria ? "from-teal-700 via-teal-800 to-slate-900" : "from-blue-800 via-blue-900 to-slate-900"}`}>

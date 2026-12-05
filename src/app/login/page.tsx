@@ -34,10 +34,6 @@ function LoginForm() {
   };
 
   useEffect(() => {
-    document.title = "Iniciar sesión | Seguimiento a Titulados";
-  }, []);
-
-  useEffect(() => {
     if (!mostrarAyuda) return;
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") setMostrarAyuda(false);

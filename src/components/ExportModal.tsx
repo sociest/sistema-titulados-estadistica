@@ -45,10 +45,12 @@ export default function ExportModal({
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [previewVista, setPreviewVista] = useState<"ambos" | "titulados" | "egresados">("ambos");
 
   useEffect(() => {
     if (!isOpen) {
       setSubmitting(false);
+      setPreviewVista("ambos");
       return;
     }
 
@@ -58,6 +60,9 @@ export default function ExportModal({
       setError("");
       try {
         const query = new URLSearchParams(params);
+        // Sobrescribir tipo según la vista de previsualización seleccionada
+        if (previewVista === "titulados") query.set("tipo", "TITULADOS");
+        else if (previewVista === "egresados") query.set("tipo", "EGRESADOS");
         query.set("formato", formato);
         const res = await fetch(`/api/exportar/preview?${query.toString()}`, {
           signal: controller.signal,
@@ -84,7 +89,7 @@ export default function ExportModal({
 
     void fetchPreview();
     return () => controller.abort();
-  }, [isOpen, params, formato]);
+  }, [isOpen, params, formato, previewVista]);
 
   if (!isOpen) return null;
 
@@ -132,6 +137,38 @@ export default function ExportModal({
                   ? `Mostrando ${data.length} de ${meta.totalReal.toLocaleString("es-BO")} registros (sin límite máximo de exportación)`
                   : `Primeros ${data.length} registros (máximo 50 en previsualización)`}
               </p>
+            </div>
+            <div className="flex items-center gap-2 text-xs">
+              <button
+                onClick={() => setPreviewVista("ambos")}
+                className={`px-2 py-1 rounded-md text-xs font-bold border transition ${
+                  previewVista === "ambos"
+                    ? "bg-blue-900 text-white border-blue-900 dark:bg-blue-900 dark:border-blue-300"
+                    : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700"
+                }`}
+              >
+                Ambos
+              </button>
+              <button
+                onClick={() => setPreviewVista("titulados")}
+                className={`px-2 py-1 rounded-md text-xs font-bold border transition ${
+                  previewVista === "titulados"
+                    ? "bg-blue-900 text-white border-blue-900 dark:bg-blue-900 dark:border-blue-300"
+                    : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700"
+                }`}
+              >
+                Titulados
+              </button>
+              <button
+                onClick={() => setPreviewVista("egresados")}
+                className={`px-2 py-1 rounded-md text-xs font-bold border transition ${
+                  previewVista === "egresados"
+                    ? "bg-blue-900 text-white border-blue-900 dark:bg-blue-900 dark:border-blue-300"
+                    : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700"
+                }`}
+              >
+                Egresados
+              </button>
             </div>
           </div>
           <button

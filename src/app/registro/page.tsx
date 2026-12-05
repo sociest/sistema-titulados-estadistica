@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { GraduationCap, Loader2, AlertTriangle, CheckCircle2 } from "lucide-react";
 import TurnstileWidget from "@/components/TurnstileWidget";
 import InfoTooltip from "@/components/InfoTooltip";
@@ -18,7 +18,7 @@ import InfoTooltip from "@/components/InfoTooltip";
  */
 
 type Resultado =
-  | { estado: "enviado"; mensaje: string; enlaceDevuelto: boolean }
+  | { estado: "enviado"; mensaje: string }
   | { estado: "error"; mensaje: string; campos?: Record<string, string[]> };
 
 const inp =
@@ -54,10 +54,6 @@ export default function PaginaRegistro() {
   const [enviando, setEnviando] = useState(false);
   const [acepta, setAcepta] = useState(false);
   const [r, setR] = useState<Resultado | null>(null);
-
-  useEffect(() => {
-    document.title = "Registro | Seguimiento a Titulados";
-  }, []);
 
   const set = (k: string, v: string) => setF((prev) => ({ ...prev, [k]: v }));
 
@@ -127,11 +123,6 @@ export default function PaginaRegistro() {
         setR({
           estado: "enviado",
           mensaje: data.mensaje ?? "Su solicitud fue registrada.",
-          // La API responde igual exista o no la cédula, para no permitir enumerar quién
-          // está en el sistema. Solo cuando el registro se acaba de crear y no hay SMTP, la
-          // respuesta trae el enlace de verificación; ese es el único caso en el que esta
-          // nota del servidor corresponde mostrarse.
-          enlaceDevuelto: Boolean(data.enlaceVerificacion),
         });
       } else {
         setR({ estado: "error", mensaje: data.error ?? "No se pudo enviar la solicitud.", campos: data.campos });
@@ -195,13 +186,6 @@ export default function PaginaRegistro() {
               <h2 className="font-bold">Solicitud recibida</h2>
             </div>
             <p className="text-sm text-emerald-900 dark:text-emerald-100">{r.mensaje}</p>
-            {r.enlaceDevuelto && (
-              <p className="text-xs text-emerald-800 dark:text-emerald-200 mt-3">
-                <strong>Nota del servidor:</strong> no hay servicio de correo configurado en
-                esta instalación, así que el enlace de verificación quedó registrado en la
-                consola del servidor.
-              </p>
-            )}
           </div>
         )}
 
@@ -241,7 +225,7 @@ export default function PaginaRegistro() {
               <input className={inp} value={f.nombre} onChange={(e) => set("nombre", e.target.value)} />
             </label>
             <p className="sm:col-span-3 text-[11px] text-[var(--muted)]">
-              Cualquiera de los tres puede ir vacío, pero no los tres a la vez.
+              Complete al menos uno de los tres campos.
             </p>
           </div>
 
@@ -253,7 +237,7 @@ export default function PaginaRegistro() {
             <label className="block">
               <span className="text-xs font-bold uppercase tracking-wide">Correo electrónico *</span>
               <input required type="email" placeholder="nombre@correo.com" className={inp} value={f.correoElectronico} onChange={(e) => set("correoElectronico", e.target.value)} />
-              <span className="text-[11px] text-[var(--muted)]">Aquí le enviaremos el enlace de verificación.</span>
+              <span className="text-[11px] text-[var(--muted)]">Recibirá un enlace de verificación en este correo.</span>
             </label>
           </div>
 
@@ -385,8 +369,8 @@ export default function PaginaRegistro() {
           </button>
 
           <p className="text-xs text-[var(--muted)]">
-            Los campos marcados con * son obligatorios. Si ya está registrado, su solicitud
-            no se duplicará: revise el correo de contacto que registró.
+            Los campos marcados con * son obligatorios. Si ya está registrado, revise el
+            correo de contacto asociado a su cuenta.
           </p>
         </form>
       </div>

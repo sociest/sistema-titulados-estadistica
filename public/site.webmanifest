@@ -1,0 +1,25 @@
+{
+  "name": "Sistema de Seguimiento a Titulados | UMSA",
+  "short_name": "Seguimiento UMSA",
+  "description": "Seguimiento a titulados y egresados de la Carrera de Estadística de la Universidad Mayor de San Andrés.",
+  "lang": "es-BO",
+  "start_url": "/titulados",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#e3ebf4",
+  "theme_color": "#0f2d52",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

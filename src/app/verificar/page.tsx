@@ -29,10 +29,6 @@ function VerificarPanel() {
   const consumido = useRef(false);
 
   useEffect(() => {
-    document.title = "Verificación de correo | Seguimiento a Titulados";
-  }, []);
-
-  useEffect(() => {
     if (consumido.current) return;
     consumido.current = true;
 

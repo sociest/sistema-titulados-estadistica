@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft, Search, Plus, Pencil, Trash2, X, Loader2, CheckCircle2,
@@ -144,7 +144,7 @@ const ETIQUETA_CAMPO: Record<string, string> = {
   observaciones: "Observaciones",
 };
 
-type ColumnaOrden = "persona" | "tipo" | "anio" | "laboral";
+type ColumnaOrden = "ci" | "persona" | "tipo" | "anio" | "laboral";
 type CriterioOrden = { columna: ColumnaOrden; dir: "asc" | "desc" };
 
 const ETIQUETA_ESTADO: Record<string, string> = {
@@ -156,11 +156,19 @@ const ETIQUETA_SECTOR: Record<string, string> = {
 };
 
 const ETIQUETA_COLUMNA: Record<ColumnaOrden, string> = {
+  ci: "C.I.",
   persona: "Persona",
   tipo: "Tipo",
   anio: "Año",
   laboral: "Situación laboral",
 };
+
+/** Label dinámico de la columna año según el tipo de filtro activo. */
+function etiquetaAnio(tipoFiltro: string): string {
+  if (tipoFiltro === "TITULADO") return "Año Titulación";
+  if (tipoFiltro === "EGRESADO") return "Año Egreso";
+  return "Año";
+}
 
 export default function AdminPersonasPage() {
   const { user, loading: authLoading } = useAuth();
@@ -761,8 +769,8 @@ export default function AdminPersonasPage() {
             Solo datos incompletos
           </label>
 
-          <button onClick={cargar} title="Recargar"
-            className="p-2.5 text-slate-500 dark:text-slate-400 hover:text-blue-900 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+          <button onClick={cargar} title="Recargar" aria-label="Recargar registros"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center p-2.5 text-slate-500 dark:text-slate-400 hover:text-blue-900 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 transition">
             <RefreshCw className={`w-4 h-4 ${cargando ? "animate-spin" : ""}`} />
           </button>
         </div>
@@ -877,9 +885,10 @@ export default function AdminPersonasPage() {
                   </th>
                   {(
                     [
+                      ["ci", "C.I."],
                       ["persona", "Persona"],
                       ["tipo", "Tipo"],
-                      ["anio", "Año"],
+                      ["anio", etiquetaAnio(tipo)],
                       ["laboral", "Situación laboral"],
                     ] as const
                   ).map(([colKey, colLabel]) => {
@@ -888,35 +897,39 @@ export default function AdminPersonasPage() {
                     const activa = prioridad > 0;
                     const Icono = !activa ? ArrowUpDown : direccion === "asc" ? ArrowUp : ArrowDown;
                     return (
-                      <th
-                        key={colKey}
-                        className="py-3 px-4"
-                        aria-sort={activa ? (direccion === "asc" ? "ascending" : "descending") : "none"}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => manejarClickOrden(colKey as ColumnaOrden)}
-                          className={`inline-flex items-center gap-1.5 font-bold uppercase tracking-wider transition hover:text-blue-900 dark:hover:text-blue-300 ${
-                            activa ? "text-blue-900 dark:text-blue-300" : ""
-                          }`}
-                          title={`Ordenar por ${colLabel.toLowerCase()}`}
+                      <Fragment key={colKey}>
+                        <th
+                          className="py-3 px-4"
+                          aria-sort={activa ? (direccion === "asc" ? "ascending" : "descending") : "none"}
                         >
-                          <span>{colLabel}</span>
-                          {colKey === "anio" && (
-                            <InfoTooltip
-                              icon="help"
-                              align="left"
-                              content="Muestra el año de titulación para Titulados y el año de egreso para Egresados."
-                            />
-                          )}
-                          {activa && (
-                            <span className="inline-flex items-center justify-center w-5 h-5 text-[10px] font-black bg-blue-900 dark:bg-blue-300 text-white dark:text-blue-900 rounded-full">
-                              {prioridad}
-                            </span>
-                          )}
-                          <Icono className={`w-3.5 h-3.5 ${activa ? "opacity-100" : "opacity-50"}`} />
-                        </button>
-                      </th>
+                          <button
+                            type="button"
+                            onClick={() => manejarClickOrden(colKey as ColumnaOrden)}
+                            className={`inline-flex items-center gap-1.5 font-bold uppercase tracking-wider transition hover:text-blue-900 dark:hover:text-blue-300 ${
+                              activa ? "text-blue-900 dark:text-blue-300" : ""
+                            }`}
+                            title={`Ordenar por ${colLabel.toLowerCase()}`}
+                          >
+                            <span>{colLabel}</span>
+                            {colKey === "anio" && (
+                              <InfoTooltip
+                                icon="help"
+                                align="left"
+                                content="Muestra el año de titulación para Titulados y el año de egreso para Egresados."
+                              />
+                            )}
+                            {activa && (
+                              <span className="inline-flex items-center justify-center w-5 h-5 text-[10px] font-black bg-blue-900 dark:bg-blue-300 text-white dark:text-blue-900 rounded-full">
+                                {prioridad}
+                              </span>
+                            )}
+                            <Icono className={`w-3.5 h-3.5 ${activa ? "opacity-100" : "opacity-50"}`} />
+                          </button>
+                        </th>
+                        {colKey === "anio" && tipo === "TODOS" && (
+                          <th className="py-3 px-4">Tipo Año</th>
+                        )}
+                      </Fragment>
                     );
                   })}
                   <th className="py-3 px-4">Ubicación</th>
@@ -925,10 +938,10 @@ export default function AdminPersonasPage() {
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {cargando && datos === null && (
-                  <tr><td colSpan={7} className="py-10 text-center text-slate-400">Cargando…</td></tr>
+                  <tr><td colSpan={tipo === "TODOS" ? 9 : 8} className="py-10 text-center text-slate-400">Cargando…</td></tr>
                 )}
                 {!cargando && datos?.filas.length === 0 && (
-                  <tr><td colSpan={7} className="py-10 text-center text-slate-400">
+                  <tr><td colSpan={tipo === "TODOS" ? 9 : 8} className="py-10 text-center text-slate-400">
                     No hay registros que coincidan con la búsqueda.
                   </td></tr>
                 )}
@@ -953,6 +966,9 @@ export default function AdminPersonasPage() {
                         className="w-4 h-4 rounded border-slate-300 text-blue-900 focus:ring-blue-600 cursor-pointer"
                       />
                     </td>
+                    <td className="py-3 px-4 text-slate-600 dark:text-slate-300 font-mono text-sm">
+                      {p.cedulaIdentidad}
+                    </td>
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
                         <span
@@ -967,7 +983,14 @@ export default function AdminPersonasPage() {
                         </span>
                         <div className="min-w-0">
                           <p className="font-semibold text-slate-900 dark:text-white truncate max-w-[240px]">{nombreCompleto(p)}</p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">{p.cedulaIdentidad}</p>
+                          <dl className="mt-0.5 grid grid-cols-[auto_1fr] gap-x-1.5 gap-y-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+                            <dt className="font-bold uppercase tracking-wide">Paterno</dt>
+                            <dd className="truncate">{p.apPaterno || "—"}</dd>
+                            <dt className="font-bold uppercase tracking-wide">Materno</dt>
+                            <dd className="truncate">{p.apMaterno || "—"}</dd>
+                            <dt className="font-bold uppercase tracking-wide">Nombres</dt>
+                            <dd className="truncate">{p.nombre || "—"}</dd>
+                          </dl>
                           {incompleto && (
                             <p className="mt-0.5 text-[10px] font-bold text-red-700 dark:text-red-300">
                               Falta: {faltantes.join(", ")}
@@ -985,23 +1008,18 @@ export default function AdminPersonasPage() {
                     </td>
                     <td className="py-3 px-4 text-slate-600 dark:text-slate-300">
                       {p.tipo === "TITULADO" ? (
-                        <>
-                          <p className="font-medium">{p.anioTitulacion ?? "—"}</p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">{p.modalidadTitulacion ?? "—"}</p>
-                        </>
+                        <p className="font-medium">{p.anioTitulacion ?? "—"}</p>
                       ) : (
-                        <>
-                          <p className="font-medium text-slate-500 dark:text-slate-400">
-                            {p.anioEgreso != null ? `Egreso ${p.anioEgreso}` : "Pendiente"}
-                          </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            {p.planeaTitularse === "SI" ? "Planea titularse"
-                              : p.planeaTitularse === "NO_SABE" ? "No sabe"
-                              : p.planeaTitularse === "NO" ? "No planea" : "—"}
-                          </p>
-                        </>
+                        <p className="font-medium">{p.anioEgreso ?? "—"}</p>
                       )}
                     </td>
+                    {tipo === "TODOS" && (
+                      <td className="py-3 px-4 text-slate-600 dark:text-slate-300">
+                        <p className="font-medium">
+                          {p.tipo === "TITULADO" ? "Año Titulación" : "Año Egreso"}
+                        </p>
+                      </td>
+                    )}
                     <td className="py-3 px-4">
                       <p className="text-slate-700 dark:text-slate-300">{ETIQUETA_ESTADO[p.estadoLaboral ?? ""] ?? "—"}</p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -1015,8 +1033,8 @@ export default function AdminPersonasPage() {
                     </td>
                     <td className="py-3 px-4">
                       <div className="flex items-center justify-end gap-1">
-                        <button onClick={() => abrirEditar(p)} title="Editar"
-                          className="p-2 text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 rounded-lg transition">
+                        <button onClick={() => abrirEditar(p)} title="Editar" aria-label={`Editar a ${nombreCompleto(p)}`}
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center p-2 text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 rounded-lg transition">
                           <Pencil className="w-4 h-4" />
                         </button>
                         <button
@@ -1028,7 +1046,8 @@ export default function AdminPersonasPage() {
                             setModal("borrar");
                           }}
                           title="Eliminar registro"
-                          className="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950 rounded-lg transition"
+                          aria-label={`Eliminar el registro de ${nombreCompleto(p)}`}
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center p-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950 rounded-lg transition"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>

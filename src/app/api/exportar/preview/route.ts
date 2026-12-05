@@ -5,7 +5,6 @@ import { eq, and, or, asc, sql, type SQL } from "drizzle-orm";
 import { exigirAdminOKardex, errorInterno } from "@/lib/guards";
 import { aFiltroEnum } from "@/lib/filtros";
 import { sanearReporte } from "@/lib/privacidad";
-import { nombreCompleto } from "@/lib/nombrePersona";
 
 export const dynamic = "force-dynamic";
 
@@ -67,9 +66,9 @@ export async function GET(request: NextRequest) {
     const whereTitulados = and(...condsTitulados);
     const whereEgresados = and(...condsEgresados);
     const wherePreview =
-      tipo === "TITULADOS"
+      tipo === "TITULADOS" || tipo === "TITULADO"
         ? whereTitulados
-        : tipo === "EGRESADOS"
+        : tipo === "EGRESADOS" || tipo === "EGRESADO"
           ? whereEgresados
           : or(whereTitulados, whereEgresados);
 
@@ -83,14 +82,14 @@ export async function GET(request: NextRequest) {
           asc(personas.id)
         )
         .limit(50),
-      tipo === "EGRESADOS"
+      tipo === "EGRESADOS" || tipo === "EGRESADO"
         ? Promise.resolve(0)
         : db
             .select({ total: sql<number>`count(*)::int` })
             .from(personas)
             .where(whereTitulados)
             .then((rows) => rows[0]?.total ?? 0),
-      tipo === "TITULADOS"
+      tipo === "TITULADOS" || tipo === "TITULADO"
         ? Promise.resolve(0)
         : db
             .select({ total: sql<number>`count(*)::int` })
@@ -106,8 +105,10 @@ export async function GET(request: NextRequest) {
       registros.map((r, idx) => ({
         "N°": idx + 1,
         Tipo: r.tipo,
+        "Apellido Paterno (K)": r.apPaterno || "—",
+        "Apellido Materno (K)": r.apMaterno || "—",
+        "Nombre(s) (K)": r.nombre || "—",
         "Cédula de Identidad (K)": r.cedulaIdentidad,
-        "Nombres y Apellidos (K)": nombreCompleto(r),
         "Género (K)": r.genero,
         "Año Egreso": r.anioEgreso || "—",
         "Año Titulación (K)": r.anioTitulacion || "—",
@@ -128,9 +129,6 @@ export async function GET(request: NextRequest) {
         Teléfono: r.telefono || "—",
         "Redes Sociales": r.redesSociales || "—",
         Observaciones: r.observaciones || "—",
-        "Apellido Paterno": r.apPaterno || "—",
-        "Apellido Materno": r.apMaterno || "—",
-        "Nombre(es)": r.nombre || "—",
       }))
     );
 

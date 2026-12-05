@@ -441,11 +441,11 @@ export default function AdminNoticiasPage() {
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{n.cuerpo}</p>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
-                  <Link href={`/noticias/${n.id}`} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg text-xs font-bold text-blue-800 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950 transition">Ver</Link>
-                  <button onClick={() => cargarEnFormulario(n)} className="p-2 rounded-lg text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950 transition" title="Editar">
+                  <Link href={`/noticias/${n.id}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center px-2 rounded-lg text-xs font-bold text-blue-800 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950 transition">Ver</Link>
+                  <button onClick={() => cargarEnFormulario(n)} className="inline-flex min-h-11 min-w-11 items-center justify-center p-2 rounded-lg text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950 transition" title="Editar" aria-label={`Editar la publicación ${n.titulo}`}>
                     <Pencil className="w-4 h-4" />
                   </button>
-                  <button onClick={() => eliminar(n)} disabled={borrandoId === n.id} className="p-2 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950 transition" title="Eliminar">
+                  <button onClick={() => eliminar(n)} disabled={borrandoId === n.id} className="inline-flex min-h-11 min-w-11 items-center justify-center p-2 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950 transition" title="Eliminar" aria-label={`Eliminar la publicación ${n.titulo}`}>
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>

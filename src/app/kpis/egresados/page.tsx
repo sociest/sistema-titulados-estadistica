@@ -1,7 +1,24 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Users, ChevronRight } from "lucide-react";
 import PublicDashboard from "@/components/PublicDashboard";
 import VolverSeguimiento from "@/components/VolverSeguimiento";
+import { OG_IMAGE } from "@/lib/seo";
+
+export const metadata: Metadata = {
+  title: "Indicadores de egresados",
+  description:
+    "Indicadores agregados de empleabilidad, inserción laboral y avance hacia la titulación de los egresados de la Carrera de Estadística - UMSA.",
+  alternates: { canonical: "/kpis/egresados" },
+  openGraph: {
+    type: "website",
+    url: "/kpis/egresados",
+    title: "Indicadores de egresados | Carrera de Estadística - UMSA",
+    description:
+      "Empleabilidad, inserción laboral y avance hacia la titulación de los egresados de la Carrera de Estadística.",
+    images: [OG_IMAGE],
+  },
+};
 
 export default function KpisEgresadosPage() {
   return (

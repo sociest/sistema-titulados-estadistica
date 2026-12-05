@@ -238,7 +238,12 @@ export default function Navbar() {
           </ul>
 
           <div className="flex items-center gap-1.5 shrink-0 justify-end min-w-0">
-            <button onClick={toggleTheme} className="p-2 rounded-lg border border-white/20 text-white/80 hover:bg-white/10 min-h-[40px] flex items-center" title={theme === "light" ? "Cambiar a modo oscuro" : "Día 1 (modo claro)"}>
+            <button
+              onClick={toggleTheme}
+              aria-label={theme === "light" ? "Cambiar a modo oscuro" : "Cambiar a modo claro"}
+              className="p-2 rounded-lg border border-white/20 text-white/80 hover:bg-white/10 min-h-11 min-w-11 justify-center flex items-center"
+              title={theme === "light" ? "Cambiar a modo oscuro" : "Cambiar a modo claro"}
+            >
               {theme === "light" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4 text-amber-300" />}
             </button>
 
@@ -263,7 +268,13 @@ export default function Navbar() {
             ) : null}
 
             {/* Hamburguesa - todas las opciones (solo al reducir resolución) */}
-            <button onClick={() => setMenuOpen((o) => !o)} className="flex lg:hidden p-2 rounded-lg border border-white/20 text-white/90 hover:bg-white/10 min-h-[40px] items-center gap-1.5 text-xs font-bold" aria-label="menú">
+            <button
+              onClick={() => setMenuOpen((o) => !o)}
+              className="flex lg:hidden p-2 rounded-lg border border-white/20 text-white/90 hover:bg-white/10 min-h-11 min-w-11 justify-center items-center gap-1.5 text-xs font-bold"
+              aria-label={menuOpen ? "Cerrar menú de navegación" : "Abrir menú de navegación"}
+              aria-expanded={menuOpen}
+              aria-controls="menu-movil"
+            >
               {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
@@ -272,7 +283,7 @@ export default function Navbar() {
 
       {/* Dropdown hamburguesa */}
       {menuOpen && (
-        <div className="border-t border-white/10 shadow-2xl max-h-[calc(100svh-76px)] overflow-y-auto" style={{ backgroundColor: "var(--nav-bg)" }}>
+        <div id="menu-movil" className="border-t border-white/10 shadow-2xl max-h-[calc(100svh-76px)] overflow-y-auto" style={{ backgroundColor: "var(--nav-bg)" }}>
           <ul className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col">
             {menuItems.map((item) =>
               item.href ? (
@@ -377,7 +388,7 @@ export default function Navbar() {
                 type="button"
                 onClick={() => setTutorialActivo(null)}
                 aria-label="Cerrar guía"
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
               >
                 <X className="h-5 w-5" />
               </button>

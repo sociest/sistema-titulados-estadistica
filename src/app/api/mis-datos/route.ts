@@ -271,7 +271,9 @@ export async function DELETE(req: NextRequest) {
     // Seudonimización completa + baja lógica, cumpliendo NOT NULL y CHECK ^[0-9]+$.
     await cliente.query(
       `UPDATE personas SET
-         nombres_apellidos        = 'DATO SUPRIMIDO',
+         ap_paterno               = '',
+         ap_materno               = '',
+         nombre                   = 'DATO SUPRIMIDO',
          cedula_identidad         = $4,
          correo_electronico       = NULL,
          telefono                 = NULL,

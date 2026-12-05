@@ -27,6 +27,9 @@ interface Documento {
 interface Solicitud {
   id: number;
   ci: string;
+  apPaterno: string;
+  apMaterno: string;
+  nombre: string;
   nombreSolicitante: string;
   fechaSolicitud: string;
   documentos: Documento[];
@@ -287,6 +290,14 @@ export default function SolicitudesKardexPage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-bold">{solicitud.nombreSolicitante}</h2>
+                  <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-xs font-normal text-slate-600 dark:text-slate-300">
+                    <dt className="font-semibold">Apellido paterno</dt>
+                    <dd>{solicitud.apPaterno || "—"}</dd>
+                    <dt className="font-semibold">Apellido materno</dt>
+                    <dd>{solicitud.apMaterno || "—"}</dd>
+                    <dt className="font-semibold">Nombre(s)</dt>
+                    <dd>{solicitud.nombre || "—"}</dd>
+                  </dl>
                   <p className="mt-1 text-sm font-normal text-slate-600 dark:text-slate-300">
                     CI {solicitud.ci} · Solicitud #{solicitud.id}
                   </p>
@@ -344,14 +355,14 @@ export default function SolicitudesKardexPage() {
                               href={urlDoc}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-600"
+                              className="flex-1 inline-flex min-h-11 items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-600"
                             >
                               Ver
                             </a>
                             <a
                               href={urlDoc}
                               download={documento.nombreOriginal}
-                              className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-teal-700 text-white hover:bg-teal-800 text-xs font-medium"
+                              className="flex-1 inline-flex min-h-11 items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-teal-700 text-white hover:bg-teal-800 text-xs font-medium"
                             >
                               <ArrowDownToLine className="h-3.5 w-3.5" /> Descargar
                             </a>
@@ -496,8 +507,9 @@ export default function SolicitudesKardexPage() {
                       type="button"
                       onClick={() => ajustarZoom(-0.25)}
                       disabled={zoom <= 0.5}
-                      className="rounded-lg border border-slate-300 bg-white p-1.5 text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-slate-300 bg-white p-1.5 text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                       title="Alejar"
+                      aria-label="Alejar el documento"
                     >
                       <ZoomOut className="h-4 w-4" />
                     </button>
@@ -508,16 +520,18 @@ export default function SolicitudesKardexPage() {
                       type="button"
                       onClick={() => ajustarZoom(0.25)}
                       disabled={zoom >= 4}
-                      className="rounded-lg border border-slate-300 bg-white p-1.5 text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-slate-300 bg-white p-1.5 text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                       title="Acercar"
+                      aria-label="Acercar el documento"
                     >
                       <ZoomIn className="h-4 w-4" />
                     </button>
                     <button
                       type="button"
                       onClick={restablecerVista}
-                      className="rounded-lg border border-slate-300 bg-white p-1.5 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-slate-300 bg-white p-1.5 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                       title="Restablecer zoom y posición"
+                      aria-label="Restablecer el zoom y la posición del documento"
                     >
                       <RotateCcw className="h-4 w-4" />
                     </button>
@@ -525,8 +539,9 @@ export default function SolicitudesKardexPage() {
                       href={urlDocActual}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="rounded-lg border border-slate-300 bg-white p-1.5 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-slate-300 bg-white p-1.5 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                       title="Abrir en nueva pestaña"
+                      aria-label="Abrir el documento en una nueva pestaña"
                     >
                       <ExternalLink className="h-4 w-4" />
                     </a>
@@ -602,7 +617,7 @@ export default function SolicitudesKardexPage() {
                     <a
                       href={urlDocActual}
                       download={docActual.nombreOriginal}
-                      className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
+                      className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
                     >
                       <ArrowDownToLine className="h-4 w-4" /> Descargar archivo
                     </a>

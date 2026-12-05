@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, Suspense, useEffect, useState } from "react";
+import { FormEvent, Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CheckCircle2, KeyRound, Loader2, Mail, Eye, EyeOff } from "lucide-react";
 import TurnstileWidget from "@/components/TurnstileWidget";
@@ -26,10 +26,6 @@ function RecuperarFormulario() {
   const [mensaje, setMensaje] = useState("");
   const [cargando, setCargando] = useState(false);
   const [actualizado, setActualizado] = useState(false);
-
-  useEffect(() => {
-    document.title = "Recuperar acceso | Sistema SEGUIT";
-  }, []);
 
   const solicitarCodigo = async (event: FormEvent) => {
     event.preventDefault();

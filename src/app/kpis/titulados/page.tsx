@@ -1,7 +1,24 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { GraduationCap, ChevronRight } from "lucide-react";
 import PublicDashboard from "@/components/PublicDashboard";
 import VolverSeguimiento from "@/components/VolverSeguimiento";
+import { OG_IMAGE } from "@/lib/seo";
+
+export const metadata: Metadata = {
+  title: "Indicadores de titulados",
+  description:
+    "Indicadores agregados de empleabilidad, tiempos académicos e inserción laboral de los titulados de la Carrera de Estadística - UMSA.",
+  alternates: { canonical: "/kpis/titulados" },
+  openGraph: {
+    type: "website",
+    url: "/kpis/titulados",
+    title: "Indicadores de titulados | Carrera de Estadística - UMSA",
+    description:
+      "Empleabilidad, tiempos académicos e inserción laboral de los titulados de la Carrera de Estadística.",
+    images: [OG_IMAGE],
+  },
+};
 
 export default function KpisTituladosPage() {
   return (

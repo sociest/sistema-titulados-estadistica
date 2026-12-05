@@ -197,6 +197,12 @@ export async function GET(req: NextRequest) {
             return [esDescCriterio
               ? sql`COALESCE(${personas.anioTitulacion}, ${personas.anioEgreso}) DESC NULLS LAST`
               : sql`COALESCE(${personas.anioTitulacion}, ${personas.anioEgreso}) ASC NULLS LAST`];
+          case "ci":
+            // Orden numérico entero (no texto) para que 6458910 < 10075862.
+            // La columna es varchar con CHECK de solo dígitos, así que el cast es seguro.
+            return [esDescCriterio
+              ? sql`CAST(${personas.cedulaIdentidad} AS INTEGER) DESC`
+              : sql`CAST(${personas.cedulaIdentidad} AS INTEGER) ASC`];
           case "laboral":
             return [esDescCriterio ? desc(sql`coalesce(${personas.estadoLaboral}::text, '')`) : asc(sql`coalesce(${personas.estadoLaboral}::text, '')`)];
           default:

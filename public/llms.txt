@@ -1,0 +1,34 @@
+# Sistema de Seguimiento a Titulados y Egresados
+
+> Sitio oficial de la Carrera de Estadística de la Universidad Mayor de San Andrés
+> (UMSA), La Paz, Bolivia. Publica indicadores agregados de empleabilidad, trayectoria
+> profesional, noticias y convocatorias para titulados y egresados.
+
+## Información institucional
+
+- Institución: Universidad Mayor de San Andrés (UMSA)
+- Unidad: Carrera de Estadística, Facultad de Ciencias
+- Ciudad: La Paz, Bolivia
+- Contacto: estadistica@umsa.bo
+- Teléfonos: 2442100 (Secretaría 1) · 2612915 (Secretaría 2)
+- Horario de oficina: 8:00–12:30 y 14:30–16:00
+
+## Páginas públicas
+
+- [Seguimiento a titulados](https://titulados.umsa.bo/titulados): presentación del sistema, hitos históricos, noticias y convocatorias.
+- [Indicadores de titulados](https://titulados.umsa.bo/kpis/titulados): estadísticas agregadas de empleabilidad, titulación e inserción laboral.
+- [Indicadores de egresados](https://titulados.umsa.bo/kpis/egresados): estadísticas agregadas de egresados y avance hacia la titulación.
+- [Noticias y convocatorias](https://titulados.umsa.bo/noticias): publicaciones institucionales de la Carrera.
+- [Iniciar sesión](https://titulados.umsa.bo/login): acceso para titulados, egresados, Kardex y administración.
+- [Registro](https://titulados.umsa.bo/registro): alta pública de egresados y titulados.
+
+## Uso de los datos
+
+Los indicadores se publican de forma anónima y agregada, conforme al Artículo 5 de la
+Ley N.º 1405 de Estadísticas Oficiales. El sistema no publica datos personales
+identificables. Las rutas /admin, /kardex, /portal y /api son privadas y no forman parte
+del contenido indexable.
+
+## Idioma
+
+Contenido principal en español (es-BO).

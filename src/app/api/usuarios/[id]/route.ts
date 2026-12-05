@@ -76,8 +76,10 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       }
       // Se confirma contra la contraseña del ADMINISTRADOR que ejecuta el cambio (sea su
       // propia cuenta o la de otro usuario que olvidó su clave).
+      const esCambioForzoso = body.forzoso === true;
       const actualPass = (body.passwordActual ?? "").toString();
       let hashVerificador = antes.passwordHash;
+      const esOtroUsuario = sesion?.sub && sesion.sub !== id;
       if (sesion?.sub && sesion.sub !== id) {
         const [adminEjecutor] = await db
           .select({ passwordHash: usuarios.passwordHash })
@@ -86,17 +88,21 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
           .limit(1);
         if (adminEjecutor) hashVerificador = adminEjecutor.passwordHash;
       }
-      if (!actualPass || !(await verifyPasswordAsync(actualPass, hashVerificador))) {
-        return NextResponse.json(
-          { error: "Debe confirmar su contraseña actual de administrador para cambiarla" },
-          { status: 403 }
-        );
+      // En cambio forzoso (pérdida de clave) sobre otro usuario, el admin no necesita
+      // escribir su propia contraseña; solo aplica si es admin sobre cuenta ajena.
+      if (!esCambioForzoso || !esOtroUsuario) {
+        if (!actualPass || !(await verifyPasswordAsync(actualPass, hashVerificador))) {
+          return NextResponse.json(
+            { error: "Debe confirmar su contraseña actual de administrador para cambiarla" },
+            { status: 403 }
+          );
+        }
       }
       patch.passwordHash = await hashPasswordAsync(body.password);
     }
 
     // ── Datos del usuario ───────────────────────────────────────────────────
-    const { password, passwordActual, ...datos } = body;
+    const { password, passwordActual, forzoso, ...datos } = body;
     if (Object.keys(datos).length) {
       const parseo = usuarioSchema.safeParse({ ...antes, ...datos });
       if (!parseo.success) {

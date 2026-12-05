@@ -75,6 +75,8 @@ export default function CarruselAuto({ items }: { items: SlideItem[] }) {
             key={String(actual.key)}
             src={actual.imagenUrl!}
             alt={actual.titulo}
+            loading="lazy"
+            decoding="async"
             onError={() =>
               setErroresImagen((prev) => ({ ...prev, [String(actual.key)]: true }))
             }

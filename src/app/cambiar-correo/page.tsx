@@ -25,10 +25,6 @@ export default function CambiarCorreoPage() {
   const router = useRouter();
 
   useEffect(() => {
-    document.title = "Cambiar credencial de acceso | Seguimiento a Titulados";
-  }, []);
-
-  useEffect(() => {
     let cargado = false;
     try {
       const guardado = sessionStorage.getItem("sg_cambio_correo");
@@ -127,20 +123,20 @@ export default function CambiarCorreoPage() {
         body: JSON.stringify({ ci }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "No se pudo registrar el salto");
+      if (!res.ok) throw new Error(data.error || "No se pudo registrar la prórroga");
       const restantes = typeof data.cambiosRestantes === "number" ? data.cambiosRestantes : cambiosRestantes - 1;
       setCambiosRestantes(restantes);
       try {
         sessionStorage.removeItem("sg_cambio_correo");
       } catch {}
-      setMsg(`Salto registrado. Le quedan ${restantes} cambio(s) opcionales.`);
+      setMsg(`Prórroga registrada. Le quedan ${restantes} de 5.`);
       const rolDestino = tipo || user?.rol || "";
       setTimeout(() => {
         router.replace(destinoPara(rolDestino));
       }, 200);
     } catch (e: unknown) {
       setSaltando(false);
-      setErr(e instanceof Error ? e.message : "No se pudo registrar el salto");
+      setErr(e instanceof Error ? e.message : "No se pudo registrar la prórroga");
     }
   };
 
@@ -159,7 +155,7 @@ export default function CambiarCorreoPage() {
             <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">
               {cambiosRestantes > 0
-                ? `Configure su correo personal (${cambiosUsados}/5 omisiones usadas).`
+                ? `Configure su correo personal. Prórrogas utilizadas: ${cambiosUsados} de 5.`
                 : "Debe configurar su correo electrónico y nueva contraseña para continuar."}
             </p>
           </div>
@@ -168,7 +164,7 @@ export default function CambiarCorreoPage() {
             side="bottom"
             icon="help"
             title="Política de acceso"
-            content="Por seguridad, el acceso por C.I. es temporal. Puede omitir este paso hasta 5 veces; en adelante requerirá su correo electrónico."
+            content="Por seguridad, el acceso por C.I. es temporal. Puede posponer este paso hasta 5 veces; en adelante requerirá su correo electrónico."
           />
         </div>
 
@@ -354,7 +350,7 @@ export default function CambiarCorreoPage() {
             >
               {saltando
                 ? "Procesando..."
-                : `Saltar por ahora (${cambiosRestantes} restante${cambiosRestantes !== 1 ? "s" : ""})`}
+                : `Posponer por ahora (${cambiosRestantes} de 5 disponibles)`}
             </button>
           </div>
         )}
