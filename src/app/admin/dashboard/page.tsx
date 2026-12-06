@@ -192,22 +192,6 @@ export default function AdminDashboardPage() {
     setExportModal({ open: true, formato, params });
   };
 
-  const handleExportSeleccion = (formato: "excel" | "csv") => {
-    const params = new URLSearchParams();
-    // Excel con tipo específico: solo la hoja de la vista actual
-    const tipoSeleccion = vista === "TITULADOS" ? "TITULADO" : "EGRESADO";
-    params.append("tipo", tipoSeleccion);
-    if (sector !== "TODOS") params.append("sector", sector);
-    if (vista === "TITULADOS") {
-      if (modalidad !== "TODAS") params.append("modalidad", modalidad);
-      if (anioMin) params.append("anioMin", anioMin);
-      if (anioMax) params.append("anioMax", anioMax);
-    }
-
-    setExportError(null);
-    setExportModal({ open: true, formato, params });
-  };
-
   const handleExportPdf = () => {
     const params = new URLSearchParams();
     params.append("vista", vista);
@@ -377,21 +361,14 @@ export default function AdminDashboardPage() {
                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/70 text-emerald-900 hover:text-emerald-950 dark:text-emerald-200 dark:hover:text-white border border-emerald-300/80 dark:border-emerald-800 rounded-xl text-xs font-bold shadow-xs transition-all"
              >
                <FileSpreadsheet className="w-3.5 h-3.5" />
-               Excel conjunto (Titulados y Egresados)
-             </button>
-             <button
-               onClick={() => handleExportSeleccion("excel")}
-               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-900/60 dark:hover:bg-emerald-800/70 text-emerald-900 hover:text-emerald-950 dark:text-emerald-200 dark:hover:text-white border border-emerald-300/80 dark:border-emerald-800 rounded-xl text-xs font-bold shadow-xs transition-all"
-             >
-               <FileSpreadsheet className="w-3.5 h-3.5" />
-               {vista === "TITULADOS" ? "Excel (Titulados)" : "Excel (Egresados)"}
+               Exportar Excel
              </button>
              <button
                onClick={() => handleExport("csv")}
                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white border border-slate-300/80 dark:border-slate-700 rounded-xl text-xs font-bold shadow-xs transition-all"
              >
                <Download className="w-3.5 h-3.5" />
-               CSV ({vista === "TITULADOS" ? "Titulados" : "Egresados"})
+               Exportar CSV
              </button>
              <button
                onClick={handleExportPdf}

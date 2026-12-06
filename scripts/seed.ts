@@ -21,8 +21,8 @@ import { asegurarCuentaKardex } from "./seed_kardex";
 
 const RESET = process.argv.includes("--reset");
 
-const ADMIN_CORREO = "admin@gen.bo";
-const ADMIN_PASSWORD = "admin123";
+const ADMIN_CORREO = "superadmin@umsa.bo";
+const ADMIN_PASSWORD = "X7#kP2!mQ9";
 
 async function asegurarCuentaAdmin(sobrescribir = false) {
   const hash = hashPassword(ADMIN_PASSWORD);

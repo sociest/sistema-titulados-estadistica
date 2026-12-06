@@ -314,13 +314,12 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // Exportación a Excel (.xlsx) sin límite de filas, siempre con 2 hojas ordenadas:
-    // 1) "Titulados"  2) "Egresados"
+    // Exportación a Excel (.xlsx) sin límite de filas:
+    // 1 hoja ("Titulados" o "Egresados") para un tipo específico, y 2 hojas cuando el filtro es conjunto ("TODOS").
     const workbook = XLSX.utils.book_new();
 
     const construirHoja = async (
       nombreHoja: "Titulados" | "Egresados",
-      habilitada: boolean,
       whereHoja: SQL,
       totalHoja: number
     ): Promise<number> => {
@@ -328,7 +327,7 @@ export async function GET(request: NextRequest) {
         ["UNIVERSIDAD MAYOR DE SAN ANDRÉS - FACULTAD DE CIENCIAS PURAS Y NATURALES"],
         ["CARRERA DE ESTADÍSTICA - SISTEMA DE SEGUIMIENTO A TITULADOS Y EGRESADOS"],
         [`REPORTE OFICIAL · ${nombreHoja.toUpperCase()}`],
-        [`Fecha de Generación: ${fechaGeneracion}`, `Total de Registros: ${habilitada ? totalHoja : 0}`],
+        [`Fecha de Generación: ${fechaGeneracion}`, `Total de Registros: ${totalHoja}`],
         [],
         [...COLUMNAS_REPORTE],
       ];
@@ -336,11 +335,12 @@ export async function GET(request: NextRequest) {
       const worksheet = XLSX.utils.aoa_to_sheet(headerMetadata);
       worksheet["!cols"] = ANCHOS_COLUMNAS;
 
-      if (!habilitada || totalHoja === 0) {
-        const avisoVacio = habilitada
-          ? "Sin registros para esta hoja con los filtros actuales."
-          : `No incluido en la selección actual (filtro: solo ${tipo}).`;
-        XLSX.utils.sheet_add_aoa(worksheet, [[avisoVacio]], { origin: -1 });
+      if (totalHoja === 0) {
+        XLSX.utils.sheet_add_aoa(
+          worksheet,
+          [["Sin registros para esta hoja con los filtros actuales."]],
+          { origin: -1 }
+        );
         XLSX.utils.book_append_sheet(workbook, worksheet, nombreHoja);
         return 0;
       }
@@ -366,19 +366,17 @@ export async function GET(request: NextRequest) {
       return indice;
     };
 
-    const expTitulados = await construirHoja(
-      "Titulados",
-      tipo !== "EGRESADOS" && tipo !== "EGRESADO",
-      whereTitulados,
-      totalTitulados
-    );
-    const expEgresados = await construirHoja(
-      "Egresados",
-      tipo !== "TITULADOS" && tipo !== "TITULADO",
-      whereEgresados,
-      totalEgresados
-    );
+    const incluirTitulados = tipo !== "EGRESADOS" && tipo !== "EGRESADO";
+    const incluirEgresados = tipo !== "TITULADOS" && tipo !== "TITULADO";
+
+    const expTitulados = incluirTitulados
+      ? await construirHoja("Titulados", whereTitulados, totalTitulados)
+      : 0;
+    const expEgresados = incluirEgresados
+      ? await construirHoja("Egresados", whereEgresados, totalEgresados)
+      : 0;
     const totalExportado = expTitulados + expEgresados;
+    const totalHojas = (incluirTitulados ? 1 : 0) + (incluirEgresados ? 1 : 0);
 
     const excelBuffer = XLSX.write(workbook, {
       type: "buffer",
@@ -389,7 +387,7 @@ export async function GET(request: NextRequest) {
       accion: "exportar",
       entidad: "personas",
       idUsuario: sesion.sub,
-      detalles: `Exportación Excel (${tipo === "TODOS" ? "2 hojas" : "1 hoja"}) · ${tipo} · ${totalExportado} registros (${expTitulados} titulados, ${expEgresados} egresados)`,
+      detalles: `Exportación Excel (${totalHojas === 2 ? "2 hojas" : "1 hoja"}) · ${tipo} · ${totalExportado} registros (${expTitulados} titulados, ${expEgresados} egresados)`,
       req: request,
     });
 

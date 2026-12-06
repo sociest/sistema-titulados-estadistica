@@ -2,8 +2,8 @@ import { db } from "../src/db";
 import { usuarios } from "../src/db/schema";
 import { hashPassword } from "../src/lib/password";
 
-export const KARDEX_CORREO = "kardex@gen.bo";
-export const KARDEX_PASSWORD = "kardex123";
+export const KARDEX_CORREO = "kardex@umsa.bo";
+export const KARDEX_PASSWORD = "R4$vN8@tL6";
 
 /**
  * Asegura la cuenta base de Kardex en la tabla `usuarios` con contraseña hasheada.
