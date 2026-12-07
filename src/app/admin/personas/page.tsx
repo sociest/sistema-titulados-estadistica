@@ -1232,7 +1232,7 @@ export default function AdminPersonasPage() {
                     {err("genero") && <span className={errMsg}>{err("genero")}</span>}
                   </label>
 
-                  {esTitulado && (
+                  {esTitulado ? (
                     <>
                       <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
                         Año de titulación
@@ -1250,7 +1250,30 @@ export default function AdminPersonasPage() {
                         </select>
                         {err("modalidadTitulacion") && <span className={errMsg}>{err("modalidadTitulacion")}</span>}
                       </label>
+                    </>
+                  ) : (
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Año de egreso
+                      <input type="number" value={txt(form, "anioEgreso")} onChange={(e) => set("anioEgreso", e.target.value)} className={inp} />
+                      {err("anioEgreso") && <span className={errMsg}>{err("anioEgreso")}</span>}
+                    </label>
+                  )}
+                </div>
+              </section>
 
+              {/* Campos de encuesta (opcionales, solo a solicitud) */}
+              <div className="border-t-2 border-dashed border-slate-300 dark:border-slate-700 pt-4 space-y-5">
+                <div className="rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5">
+                  <p className="text-[11px] font-black uppercase tracking-widest text-slate-700 dark:text-slate-200">
+                    {esTitulado
+                      ? "CAMPOS DE ENCUESTA — SOLO LLENAR A SOLICITUD DEL TITULADO"
+                      : "CAMPOS DE ENCUESTA — SOLO LLENAR A SOLICITUD DEL EGRESADO"}
+                  </p>
+                </div>
+
+                {esTitulado && (
+                  <section>
+                    <div className="grid sm:grid-cols-2 gap-3">
                       <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
                         Área de especialización
                         <input value={txt(form, "areaEspecializacion")} onChange={(e) => set("areaEspecializacion", e.target.value)} className={inp} />
@@ -1274,146 +1297,140 @@ export default function AdminPersonasPage() {
                         />
                         {err("tiempoEgresoTitulacionMeses") && <span className={errMsg}>{err("tiempoEgresoTitulacionMeses")}</span>}
                       </label>
-                    </>
-                  )}
-                </div>
-              </section>
+                    </div>
+                  </section>
+                )}
 
-              {/* Matriz condicional de egresados */}
-              {!esTitulado && (
-                <section className="bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900 rounded-xl p-4">
-                  <h3 className="text-[11px] font-black uppercase tracking-widest text-amber-800 dark:text-amber-400 mb-3">
-                    Situación de titulación
-                  </h3>
-                  <div className="grid sm:grid-cols-2 gap-3">
-                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                      Año de egreso
-                      <input type="number" value={txt(form, "anioEgreso")} onChange={(e) => set("anioEgreso", e.target.value)} className={inp} />
-                      {err("anioEgreso") && <span className={errMsg}>{err("anioEgreso")}</span>}
-                    </label>
-
-                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                      ¿Planea titularse?
-                      <select value={txt(form, "planeaTitularse")} onChange={(e) => {
-                        set("planeaTitularse", e.target.value);
-                        // Limpiar los campos que dejan de aplicar
-                        if (e.target.value !== "SI") set("inicioProcesoTitulacion", "");
-                        if (e.target.value === "SI") set("motivoNoTitulacion", "");
-                      }} className={inp}>
-                        <option value="">Seleccione…</option>
-                        <option value="SI">Sí</option>
-                        <option value="NO">No</option>
-                        <option value="NO_SABE">No sabe</option>
-                      </select>
-                      {err("planeaTitularse") && <span className={errMsg}>{err("planeaTitularse")}</span>}
-                    </label>
-
-                    {muestraInicio && (
+                {/* Matriz condicional de egresados */}
+                {!esTitulado && (
+                  <section className="bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900 rounded-xl p-4">
+                    <h3 className="text-[11px] font-black uppercase tracking-widest text-amber-800 dark:text-amber-400 mb-3">
+                      Situación de titulación
+                    </h3>
+                    <div className="grid sm:grid-cols-2 gap-3">
                       <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                        ¿Inició proceso de titulación?
-                        <select value={txt(form, "inicioProcesoTitulacion")} onChange={(e) => {
-                          set("inicioProcesoTitulacion", e.target.value);
+                        ¿Planea titularse?
+                        <select value={txt(form, "planeaTitularse")} onChange={(e) => {
+                          set("planeaTitularse", e.target.value);
+                          // Limpiar los campos que dejan de aplicar
+                          if (e.target.value !== "SI") set("inicioProcesoTitulacion", "");
                           if (e.target.value === "SI") set("motivoNoTitulacion", "");
                         }} className={inp}>
                           <option value="">Seleccione…</option>
                           <option value="SI">Sí</option>
                           <option value="NO">No</option>
+                          <option value="NO_SABE">No sabe</option>
                         </select>
-                        {err("inicioProcesoTitulacion") && <span className={errMsg}>{err("inicioProcesoTitulacion")}</span>}
+                        {err("planeaTitularse") && <span className={errMsg}>{err("planeaTitularse")}</span>}
+                      </label>
+
+                      {muestraInicio && (
+                        <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                          ¿Inició proceso de titulación?
+                          <select value={txt(form, "inicioProcesoTitulacion")} onChange={(e) => {
+                            set("inicioProcesoTitulacion", e.target.value);
+                            if (e.target.value === "SI") set("motivoNoTitulacion", "");
+                          }} className={inp}>
+                            <option value="">Seleccione…</option>
+                            <option value="SI">Sí</option>
+                            <option value="NO">No</option>
+                          </select>
+                          {err("inicioProcesoTitulacion") && <span className={errMsg}>{err("inicioProcesoTitulacion")}</span>}
+                        </label>
+                      )}
+
+                      {muestraMotivo && (
+                        <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                          Motivo de no titulación
+                          <select value={txt(form, "motivoNoTitulacion")} onChange={(e) => set("motivoNoTitulacion", e.target.value)} className={inp}>
+                            <option value="">Seleccione…</option>
+                            {[
+                              ["LABORAL", "Laboral"], ["ECONOMICO", "Económico"], ["PERSONAL", "Personal"],
+                              ["EN_PROCESO", "En proceso"], ["OTRO", "Otro"],
+                            ].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                          </select>
+                          {err("motivoNoTitulacion") && <span className={errMsg}>{err("motivoNoTitulacion")}</span>}
+                        </label>
+                      )}
+                    </div>
+                  </section>
+                )}
+
+                {/* Ficha laboral */}
+                <section>
+                  <h3 className="text-[11px] font-black uppercase tracking-widest text-emerald-800 dark:text-emerald-400 mb-3">
+                    Ficha laboral y contacto
+                  </h3>
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Estado laboral
+                      <select value={txt(form, "estadoLaboral")} onChange={(e) => set("estadoLaboral", e.target.value)} className={inp}>
+                        <option value="EMPLEADO">Empleado</option>
+                        <option value="DESEMPLEADO">Desempleado</option>
+                        <option value="INDEPENDIENTE">Independiente</option>
+                      </select>
+                    </label>
+
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Sector donde trabaja
+                      <select value={txt(form, "sectorTrabajo")} onChange={(e) => set("sectorTrabajo", e.target.value)} className={inp}>
+                        <option value="">Sin especificar</option>
+                        {Object.entries(ETIQUETA_SECTOR).filter(([k]) => k).map(([k, v]) => (
+                          <option key={k} value={k}>{v}</option>
+                        ))}
+                      </select>
+                    </label>
+
+                    {form.sectorTrabajo === "OTRO" && (
+                      <label className="text-xs font-bold text-slate-700 dark:text-slate-300 sm:col-span-2">
+                        Especifique el sector *
+                        <input value={txt(form, "sectorTrabajoOtro")} onChange={(e) => set("sectorTrabajoOtro", e.target.value)} className={inp} placeholder="Ej. Gobierno municipal, consultora…" />
+                        {err("sectorTrabajoOtro") && <span className={errMsg}>{err("sectorTrabajoOtro")}</span>}
                       </label>
                     )}
 
-                    {muestraMotivo && (
-                      <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                        Motivo de no titulación
-                        <select value={txt(form, "motivoNoTitulacion")} onChange={(e) => set("motivoNoTitulacion", e.target.value)} className={inp}>
-                          <option value="">Seleccione…</option>
-                          {[
-                            ["LABORAL", "Laboral"], ["ECONOMICO", "Económico"], ["PERSONAL", "Personal"],
-                            ["EN_PROCESO", "En proceso"], ["OTRO", "Otro"],
-                          ].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                        </select>
-                        {err("motivoNoTitulacion") && <span className={errMsg}>{err("motivoNoTitulacion")}</span>}
-                      </label>
-                    )}
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Trabaja en el área de Estadística
+                      <select value={form.trabajaEnEstadistica ? "SI" : "NO"}
+                        onChange={(e) => set("trabajaEnEstadistica", e.target.value === "SI")} className={inp}>
+                        <option value="NO">No</option>
+                        <option value="SI">Sí</option>
+                      </select>
+                    </label>
+
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Ocupación / cargo
+                      <input value={txt(form, "ocupacionCargo")} onChange={(e) => set("ocupacionCargo", e.target.value)} className={inp} />
+                    </label>
+
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Ciudad / región (o país)
+                      <input value={txt(form, "ciudadRegionTrabajo")} onChange={(e) => set("ciudadRegionTrabajo", e.target.value)} className={inp} placeholder="Ej. La Paz, Bolivia" />
+                    </label>
+
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Correo electrónico
+                      <input type="email" value={txt(form, "correoElectronico")} onChange={(e) => set("correoElectronico", e.target.value)} className={inp} />
+                      {err("correoElectronico") && <span className={errMsg}>{err("correoElectronico")}</span>}
+                    </label>
+
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Teléfono
+                      <input value={txt(form, "telefono")} onChange={(e) => set("telefono", e.target.value)} className={inp} />
+                    </label>
+
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Tiempo de inserción laboral (meses)
+                      <input type="number" min={0} value={txt(form, "tiempoInsercionLaboralMeses")} onChange={(e) => set("tiempoInsercionLaboralMeses", e.target.value)} className={inp} />
+                    </label>
+
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300 sm:col-span-2">
+                      Sugerencias y observaciones sobre la página (opcional)
+                      <textarea rows={3} value={txt(form, "observaciones")} onChange={(e) => set("observaciones", e.target.value)} className={inp} />
+                    </label>
                   </div>
                 </section>
-              )}
-
-              {/* Ficha laboral */}
-              <section>
-                <h3 className="text-[11px] font-black uppercase tracking-widest text-emerald-800 dark:text-emerald-400 mb-3">
-                  Ficha laboral y contacto
-                </h3>
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Estado laboral
-                    <select value={txt(form, "estadoLaboral")} onChange={(e) => set("estadoLaboral", e.target.value)} className={inp}>
-                      <option value="EMPLEADO">Empleado</option>
-                      <option value="DESEMPLEADO">Desempleado</option>
-                      <option value="INDEPENDIENTE">Independiente</option>
-                    </select>
-                  </label>
-
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Sector donde trabaja
-                    <select value={txt(form, "sectorTrabajo")} onChange={(e) => set("sectorTrabajo", e.target.value)} className={inp}>
-                      <option value="">Sin especificar</option>
-                      {Object.entries(ETIQUETA_SECTOR).filter(([k]) => k).map(([k, v]) => (
-                        <option key={k} value={k}>{v}</option>
-                      ))}
-                    </select>
-                  </label>
-
-                  {form.sectorTrabajo === "OTRO" && (
-                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300 sm:col-span-2">
-                      Especifique el sector *
-                      <input value={txt(form, "sectorTrabajoOtro")} onChange={(e) => set("sectorTrabajoOtro", e.target.value)} className={inp} placeholder="Ej. Gobierno municipal, consultora…" />
-                      {err("sectorTrabajoOtro") && <span className={errMsg}>{err("sectorTrabajoOtro")}</span>}
-                    </label>
-                  )}
-
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Trabaja en el área de Estadística
-                    <select value={form.trabajaEnEstadistica ? "SI" : "NO"}
-                      onChange={(e) => set("trabajaEnEstadistica", e.target.value === "SI")} className={inp}>
-                      <option value="NO">No</option>
-                      <option value="SI">Sí</option>
-                    </select>
-                  </label>
-
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Ocupación / cargo
-                    <input value={txt(form, "ocupacionCargo")} onChange={(e) => set("ocupacionCargo", e.target.value)} className={inp} />
-                  </label>
-
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Ciudad / región (o país)
-                    <input value={txt(form, "ciudadRegionTrabajo")} onChange={(e) => set("ciudadRegionTrabajo", e.target.value)} className={inp} placeholder="Ej. La Paz, Bolivia" />
-                  </label>
-
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Correo electrónico
-                    <input type="email" value={txt(form, "correoElectronico")} onChange={(e) => set("correoElectronico", e.target.value)} className={inp} />
-                    {err("correoElectronico") && <span className={errMsg}>{err("correoElectronico")}</span>}
-                  </label>
-
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Teléfono
-                    <input value={txt(form, "telefono")} onChange={(e) => set("telefono", e.target.value)} className={inp} />
-                  </label>
-
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Tiempo de inserción laboral (meses)
-                    <input type="number" min={0} value={txt(form, "tiempoInsercionLaboralMeses")} onChange={(e) => set("tiempoInsercionLaboralMeses", e.target.value)} className={inp} />
-                  </label>
-
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 sm:col-span-2">
-                    Sugerencias y observaciones sobre la página (opcional)
-                    <textarea rows={3} value={txt(form, "observaciones")} onChange={(e) => set("observaciones", e.target.value)} className={inp} />
-                  </label>
-                </div>
-              </section>
+              </div>
             </div>
 
             {/* Pie */}

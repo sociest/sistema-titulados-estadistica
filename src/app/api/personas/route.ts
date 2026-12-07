@@ -674,9 +674,9 @@ export async function DELETE(req: NextRequest) {
     }
 
     const idsUnicos = Array.from(new Set(body.ids as number[]));
-    if (idsUnicos.length === 0 || idsUnicos.length > 200) {
+    if (idsUnicos.length === 0) {
       return NextResponse.json(
-        { error: "Puede dar de baja entre 1 y 200 registros a la vez" },
+        { error: "Debe seleccionar al menos un registro para dar de baja" },
         { status: 400 }
       );
     }
