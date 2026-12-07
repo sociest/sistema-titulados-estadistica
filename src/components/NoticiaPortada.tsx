@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Megaphone, Newspaper } from "lucide-react";
+import { normalizarUrlImagenNoticia } from "@/lib/urlImagenNoticia";
 
 /**
  * Portada de una publicación con degradado de respaldo si la imagen falla.
@@ -19,12 +20,13 @@ export default function NoticiaPortada({
 }) {
   const [error, setError] = useState(false);
   const esConvocatoria = categoria === "convocatoria";
+  const srcNormalizada = normalizarUrlImagenNoticia(imagenUrl);
 
-  if (imagenUrl && !error) {
+  if (srcNormalizada && !error) {
     return (
       <div className="rounded-3xl overflow-hidden shadow-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
         <img
-          src={imagenUrl}
+          src={srcNormalizada}
           alt={titulo}
           onError={() => setError(true)}
           className="w-full max-h-[440px] object-cover"

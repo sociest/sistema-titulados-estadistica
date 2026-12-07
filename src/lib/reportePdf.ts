@@ -605,7 +605,11 @@ export function generarReportePdf(datos: DatosReporte): Promise<Buffer> {
 
       // Egresados por año de egreso (exclusiva Egresados)
       if (datos.vista !== "TITULADOS") {
-        const porAnioEgresados = datos.porAnio.filter((a) => a.egresados > 0);
+        const porAnioEgresados = (
+          datos.egresadosPorAnio?.length
+            ? datos.egresadosPorAnio
+            : datos.porAnio
+        ).filter((a) => a.egresados > 0);
         if (porAnioEgresados.length) {
           seccion("Egresados por año de egreso");
           const maxEgr = Math.max(...porAnioEgresados.map((a) => a.egresados), 1);

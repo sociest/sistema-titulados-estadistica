@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
     const nombre = `${randomUUID()}.${formato}`;
     await writeFile(path.join(DIR_IMAGENES_NOTICIAS, nombre), bytes);
 
-    return NextResponse.json({ url: `/api/noticias/imagen/${nombre}` }, { status: 201 });
+    return NextResponse.json({ url: `/noticias/imagen/${nombre}` }, { status: 201 });
   } catch (e: unknown) {
     return errorInterno(e, "api/noticias/imagen POST");
   }

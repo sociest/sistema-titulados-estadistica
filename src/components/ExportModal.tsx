@@ -7,7 +7,7 @@ import InfoTooltip from "@/components/InfoTooltip";
 interface ExportModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: () => Promise<void> | void;
+  onConfirm: (tipoSeleccionado: "TODOS" | "TITULADOS" | "EGRESADOS") => Promise<void> | void;
   title: string;
   formato: "excel" | "csv";
   params: URLSearchParams;
@@ -53,6 +53,18 @@ export default function ExportModal({
       setPreviewVista("ambos");
       return;
     }
+    const tipoInicial = (params.get("tipo") ?? "TODOS").toUpperCase();
+    if (tipoInicial === "TITULADOS" || tipoInicial === "TITULADO") {
+      setPreviewVista("titulados");
+    } else if (tipoInicial === "EGRESADOS" || tipoInicial === "EGRESADO") {
+      setPreviewVista("egresados");
+    } else {
+      setPreviewVista("ambos");
+    }
+  }, [isOpen, params]);
+
+  useEffect(() => {
+    if (!isOpen) return;
 
     const controller = new AbortController();
     const fetchPreview = async () => {
@@ -61,8 +73,14 @@ export default function ExportModal({
       try {
         const query = new URLSearchParams(params);
         // Sobrescribir tipo según la vista de previsualización seleccionada
-        if (previewVista === "titulados") query.set("tipo", "TITULADOS");
-        else if (previewVista === "egresados") query.set("tipo", "EGRESADOS");
+        query.set(
+          "tipo",
+          previewVista === "titulados"
+            ? "TITULADOS"
+            : previewVista === "egresados"
+              ? "EGRESADOS"
+              : "TODOS"
+        );
         query.set("formato", formato);
         const res = await fetch(`/api/exportar/preview?${query.toString()}`, {
           signal: controller.signal,
@@ -103,8 +121,14 @@ export default function ExportModal({
   const handleConfirm = async () => {
     if (submitting) return;
     setSubmitting(true);
+    const tipoSeleccionado: "TODOS" | "TITULADOS" | "EGRESADOS" =
+      previewVista === "titulados"
+        ? "TITULADOS"
+        : previewVista === "egresados"
+          ? "EGRESADOS"
+          : "TODOS";
     try {
-      await onConfirm();
+      await onConfirm(tipoSeleccionado);
     } finally {
       setSubmitting(false);
     }
@@ -186,7 +210,11 @@ export default function ExportModal({
               {formato === "excel" && (
                 <span className="inline-flex items-center gap-1.5 font-semibold bg-emerald-50 dark:bg-emerald-950/70 text-emerald-900 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 rounded-lg">
                   <Layers className="w-3.5 h-3.5 shrink-0" />
-                  2 hojas ordenadas: 1. Titulados ({meta.totalTitulados.toLocaleString("es-BO")}) · 2. Egresados ({meta.totalEgresados.toLocaleString("es-BO")})
+                  {previewVista === "ambos"
+                    ? `2 hojas ordenadas: 1. Titulados (${meta.totalTitulados.toLocaleString("es-BO")}) · 2. Egresados (${meta.totalEgresados.toLocaleString("es-BO")})`
+                    : previewVista === "titulados"
+                      ? `1 hoja: Titulados (${meta.totalTitulados.toLocaleString("es-BO")})`
+                      : `1 hoja: Egresados (${meta.totalEgresados.toLocaleString("es-BO")})`}
                 </span>
               )}
               <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">

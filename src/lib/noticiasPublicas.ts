@@ -2,6 +2,7 @@ import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { noticiasCursos } from "@/db/schema";
 import type { NoticiaPublica } from "@/components/Publicaciones";
+import { normalizarUrlImagenNoticia } from "@/lib/urlImagenNoticia";
 
 /**
  * Lista las publicaciones visibles para el público. Se usa desde Server Components
@@ -26,7 +27,7 @@ export async function listarNoticiasPublicas(): Promise<NoticiaPublica[]> {
       tipo: n.tipo,
       categoria: n.categoria,
       fecha: String(n.fecha),
-      imagenUrl: n.imagenUrl,
+      imagenUrl: normalizarUrlImagenNoticia(n.imagenUrl),
       publicado: n.publicado,
     }));
   } catch {

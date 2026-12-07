@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import InfoTooltip from "@/components/InfoTooltip";
+import EditorNoticia from "@/components/EditorNoticia";
+import { textoPlanoNoticia } from "@/components/ContenidoNoticia";
+import { normalizarUrlImagenNoticia } from "@/lib/urlImagenNoticia";
 import {
   ArrowLeft,
   Newspaper,
@@ -60,7 +63,10 @@ const MAX_MB = 5;
 /** Solo https:// o un archivo ya subido al sistema. Rechaza http:// y rutas locales. */
 function urlValida(v: string): boolean {
   if (v === "") return true;
-  return /^https:\/\/\S+$/i.test(v) || /^\/api\/noticias\/imagen\/[a-f0-9-]{36}\.(jpg|png|webp)$/.test(v);
+  return (
+    /^https:\/\/\S+$/i.test(v) ||
+    /^\/(api\/)?noticias\/imagen\/[a-f0-9-]{36}\.(jpg|png|webp)$/.test(v)
+  );
 }
 
 function mostrarValor(campo: keyof Campos, v: unknown): string {
@@ -368,7 +374,8 @@ export default function AdminNoticiasPage() {
                 <ImageIcon className="w-4 h-4" /> Imagen (opcional)
                 <InfoTooltip
                   icon="help"
-                  content={`Arrastre un archivo JPG, PNG o WEBP (máx. ${MAX_MB} MB), use Subir o pegue un enlace https:// seguro.`}
+                  title="Formatos y resoluciones soportadas"
+                  content="Noticias y Convocatorias: formatos JPG, PNG o WEBP (máx. 5 MB) o enlace https://. Resolución recomendada: 1200 × 630 px (horizontal 16:9). Mínima recomendada: 800 × 450 px. Resoluciones soportadas: desde 400 × 300 px hasta 4000 × 4000 px (se adapta automáticamente al contenedor)."
                 />
               </span>
               <div
@@ -377,8 +384,8 @@ export default function AdminNoticiasPage() {
                 onDrop={onSoltar}
                 className={`mt-2 rounded-xl border-2 border-dashed p-4 flex flex-col sm:flex-row items-center gap-4 transition ${arrastrando ? "border-blue-600 bg-blue-50 dark:bg-blue-950" : "border-slate-300 dark:border-slate-600"}`}
               >
-                {imagenUrl && /^(https?:|\/api\/noticias\/imagen\/)/.test(imagenUrl) ? (
-                  <img src={imagenUrl} alt="Vista previa" className="w-24 h-24 object-cover rounded-lg shrink-0" />
+                {imagenUrl && /^(https?:|\/(api\/)?noticias\/imagen\/)/.test(imagenUrl) ? (
+                  <img src={normalizarUrlImagenNoticia(imagenUrl) ?? imagenUrl} alt="Vista previa" className="w-24 h-24 object-cover rounded-lg shrink-0" />
                 ) : (
                   <div className="w-24 h-24 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0"><ImageIcon className="w-8 h-8 text-slate-400" /></div>
                 )}
@@ -395,16 +402,20 @@ export default function AdminNoticiasPage() {
             </div>
           </div>
 
-          <label className={lbl}>
+          <div className={lbl}>
             <span className="inline-flex items-center gap-1.5">
               Descripción completa *
               <InfoTooltip
                 icon="help"
-                content="Separe párrafos con una línea en blanco; el primer párrafo se usará como resumen en las tarjetas públicas."
+                content="Use la barra de formato para negritas, subtítulos, listas y enlaces. Las URLs escritas en texto normal (https://...) también se vuelven clicables; el primer bloque se usa como resumen en tarjetas."
               />
             </span>
-            <textarea value={cuerpo} onChange={(e) => setCuerpo(e.target.value)} rows={6} placeholder="Contenido de la noticia o convocatoria..." className={input} />
-          </label>
+            <EditorNoticia
+              value={cuerpo}
+              onChange={setCuerpo}
+              placeholder="Contenido de la noticia o convocatoria..."
+            />
+          </div>
           {msg && <div className="text-xs bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900 rounded-lg px-3 py-2 flex items-center gap-2"><CheckCircle2 className="w-4 h-4" /> {msg}</div>}
           {err && <div className="text-xs bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900 rounded-lg px-3 py-2">{err}</div>}
           <button disabled={guardando} className="w-full bg-blue-900 hover:bg-blue-800 text-white rounded-xl py-2.5 font-bold disabled:opacity-50 inline-flex items-center justify-center gap-2">
@@ -438,7 +449,7 @@ export default function AdminNoticiasPage() {
                     <span className="text-xs text-slate-400 inline-flex items-center gap-1"><Calendar className="w-3 h-3" /> {String(n.fecha).slice(0, 10)}</span>
                   </div>
                   <h3 className="text-sm font-black text-[#0f2d52] dark:text-blue-300 mt-2 leading-snug">{n.titulo}</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{n.cuerpo}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{textoPlanoNoticia(n.cuerpo)}</p>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   <Link href={`/noticias/${n.id}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center px-2 rounded-lg text-xs font-bold text-blue-800 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950 transition">Ver</Link>

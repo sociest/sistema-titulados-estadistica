@@ -9,12 +9,14 @@ import { registrarCambio } from "@/lib/auditoriaTablas";
 import { calcularCambios } from "@/lib/diff";
 import { noticiaActualizacionSchema, primerErrorZod } from "@/lib/validaciones";
 
-const PREFIJO_IMAGEN_LOCAL = "/api/noticias/imagen/";
+const PREFIJOS_IMAGEN_LOCAL = ["/noticias/imagen/", "/api/noticias/imagen/"] as const;
 const RUTA_STORAGE_NOTICIAS = path.join(process.cwd(), "storage", "noticias");
 
 async function eliminarImagenLocalSiAplica(url: string | null | undefined): Promise<void> {
-  if (!url || !url.startsWith(PREFIJO_IMAGEN_LOCAL)) return;
-  const archivo = path.basename(url.slice(PREFIJO_IMAGEN_LOCAL.length));
+  if (!url) return;
+  const prefijo = PREFIJOS_IMAGEN_LOCAL.find((p) => url.startsWith(p));
+  if (!prefijo) return;
+  const archivo = path.basename(url.slice(prefijo.length));
   if (!archivo) return;
   await unlink(path.join(RUTA_STORAGE_NOTICIAS, archivo)).catch((err: NodeJS.ErrnoException) => {
     if (err?.code !== "ENOENT") throw err;

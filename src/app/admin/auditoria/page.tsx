@@ -199,7 +199,13 @@ export default function AdminAuditoriaPage() {
                 <span className="flex-1 min-w-0">
                   <span className="block text-sm text-slate-800 dark:text-slate-100">{f.detalles ?? `${f.accion} en ${f.entidad}`}</span>
                   <span className="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                    {f.usuarioNombre ?? "Sistema"} · {f.entidad}
+                    <span className="font-semibold text-slate-700 dark:text-slate-300">
+                      {f.usuarioNombre || f.usuarioCorreo
+                        ? `${f.usuarioNombre ?? "Usuario"} (${f.usuarioCorreo ?? "sin correo"})`
+                        : "Sistema / Público (sin correo)"}
+                    </span>
+                    {" · "}
+                    {f.entidad}
                     {f.entidadId ? ` #${f.entidadId}` : ""}
                     {f.ip ? ` · ${f.ip}` : ""}
                   </span>

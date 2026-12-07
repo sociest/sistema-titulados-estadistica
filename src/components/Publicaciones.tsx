@@ -2,6 +2,8 @@
 import { useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, Calendar, ChevronLeft, ChevronRight, Megaphone, Newspaper } from "lucide-react";
+import { textoPlanoNoticia } from "@/components/ContenidoNoticia";
+import { normalizarUrlImagenNoticia } from "@/lib/urlImagenNoticia";
 
 export interface NoticiaPublica {
   id: number;
@@ -26,15 +28,17 @@ export function fmtFecha(f: string) {
 
 export function CardPublicacion({ n }: { n: NoticiaPublica }) {
   const esConvocatoria = n.categoria === "convocatoria";
+  const imgUrl = normalizarUrlImagenNoticia(n.imagenUrl);
+  const resumen = textoPlanoNoticia(n.cuerpo.split(/\n{2,}/)[0] ?? "");
   return (
     <Link
       href={`/noticias/${n.id}`}
       className="group h-full bg-white dark:bg-slate-800 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition flex flex-col"
     >
-      {n.imagenUrl ? (
+      {imgUrl ? (
         <div className="h-40 sm:h-44 overflow-hidden">
           <img
-            src={n.imagenUrl}
+            src={imgUrl}
             alt={n.titulo}
             loading="lazy"
             decoding="async"
@@ -57,7 +61,7 @@ export function CardPublicacion({ n }: { n: NoticiaPublica }) {
         </p>
         <h2 className="text-sm font-black text-[#0f2d52] dark:text-blue-300 uppercase mt-2 leading-snug">{n.titulo}</h2>
         <p className="text-xs text-slate-600 dark:text-slate-400 mt-2 leading-relaxed line-clamp-4">
-          {n.cuerpo.split(/\n{2,}/)[0]}
+          {resumen}
         </p>
         <span className="mt-auto pt-3 inline-flex items-center gap-1.5 text-xs font-black text-teal-700 dark:text-teal-300 group-hover:gap-2.5 transition-all">
           {esConvocatoria ? "Leer convocatoria completa" : "Leer noticia completa"} <ArrowRight className="w-3.5 h-3.5" />

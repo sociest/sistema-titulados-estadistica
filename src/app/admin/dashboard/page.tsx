@@ -177,14 +177,13 @@ export default function AdminDashboardPage() {
 
   const handleExport = (formato: "excel" | "csv") => {
     const params = new URLSearchParams();
-    // Excel siempre incluye 2 hojas ordenadas: 1. Titulados y 2. Egresados.
+    // Excel siempre abre con 2 hojas ordenadas (Titulados y Egresados), pero el usuario
+    // puede filtrar a solo Titulados o solo Egresados dentro del modal de exportación.
     params.append("tipo", formato === "excel" ? "TODOS" : vista === "TITULADOS" ? "TITULADOS" : "EGRESADOS");
     if (sector !== "TODOS") params.append("sector", sector);
-    if (vista === "TITULADOS" || formato === "excel") {
-      if (modalidad !== "TODAS") params.append("modalidad", modalidad);
-      if (anioMin) params.append("anioMin", anioMin);
-      if (anioMax) params.append("anioMax", anioMax);
-    }
+    if (modalidad !== "TODAS") params.append("modalidad", modalidad);
+    if (anioMin) params.append("anioMin", anioMin);
+    if (anioMax) params.append("anioMax", anioMax);
 
     // `formato` NO viaja en los params firmados: lo elige el endpoint que firma el enlace,
     // para que el cliente no pueda obtener una firma y usarla con otro formato distinto.
@@ -226,15 +225,19 @@ export default function AdminDashboardPage() {
    * base de datos completa sin tener sesión. El enlace firmado caduca en 5 minutos y
    * está atado a este usuario (ISO/IEC 27001:2022, A.8.12).
    */
-  const confirmExport = async () => {
+  const confirmExport = async (tipoSeleccionado?: "TODOS" | "TITULADOS" | "EGRESADOS") => {
     setExportError(null);
     try {
+      const paramsEnvio = new URLSearchParams(exportModal.params);
+      if (tipoSeleccionado) {
+        paramsEnvio.set("tipo", tipoSeleccionado);
+      }
       const res = await fetch("/api/exportar/enlace", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           destino: exportModal.formato,
-          params: Object.fromEntries(exportModal.params.entries()),
+          params: Object.fromEntries(paramsEnvio.entries()),
         }),
       });
       const data = await res.json();

@@ -23,7 +23,7 @@ export const urlImagenNoticia = z
     (v) =>
       v === "" ||
       /^https:\/\/[^\s]+$/i.test(v) ||
-      /^\/api\/noticias\/imagen\/[a-f0-9-]{36}\.(jpg|png|webp)$/.test(v),
+      /^\/(api\/)?noticias\/imagen\/[a-f0-9-]{36}\.(jpg|png|webp)$/.test(v),
     "La imagen debe ser una URL https:// o un archivo subido desde el sistema"
   );
 

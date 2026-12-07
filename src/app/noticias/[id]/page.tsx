@@ -8,7 +8,9 @@ import { db } from "@/db";
 import { noticiasCursos } from "@/db/schema";
 import JsonLd from "@/components/JsonLd";
 import NoticiaPortada from "@/components/NoticiaPortada";
+import ContenidoNoticia, { textoPlanoNoticia } from "@/components/ContenidoNoticia";
 import { NOMBRE_INSTITUCION, NOMBRE_SITIO, resumenTexto, urlAbsoluta } from "@/lib/seo";
+import { normalizarUrlImagenNoticia } from "@/lib/urlImagenNoticia";
 
 export const dynamic = "force-dynamic";
 
@@ -37,11 +39,12 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
     };
   }
 
-  const descripcion = resumenTexto(n.cuerpo);
-  const imagen = n.imagenUrl
-    ? n.imagenUrl.startsWith("http")
-      ? n.imagenUrl
-      : urlAbsoluta(n.imagenUrl)
+  const descripcion = resumenTexto(textoPlanoNoticia(n.cuerpo));
+  const imgNormalizada = normalizarUrlImagenNoticia(n.imagenUrl);
+  const imagen = imgNormalizada
+    ? imgNormalizada.startsWith("http")
+      ? imgNormalizada
+      : urlAbsoluta(imgNormalizada)
     : "/og-image.png";
 
   return {
@@ -69,24 +72,21 @@ export default async function NoticiaDetallePage({ params }: { params: { id: str
   const n = await obtenerNoticia(Number(params.id));
   if (!n) notFound();
 
-  const parrafos = n.cuerpo
-    .split(/\n{2,}/)
-    .map((p) => p.trim())
-    .filter(Boolean);
+  const imgNormalizada = normalizarUrlImagenNoticia(n.imagenUrl);
 
   const datosEstructurados = {
     "@context": "https://schema.org",
     "@type": n.categoria === "convocatoria" ? "Announcement" : "NewsArticle",
     headline: n.titulo,
-    description: resumenTexto(n.cuerpo),
+    description: resumenTexto(textoPlanoNoticia(n.cuerpo)),
     datePublished: String(n.fecha),
     dateModified: n.actualizadoEn ? new Date(n.actualizadoEn).toISOString() : String(n.fecha),
     inLanguage: "es-BO",
     author: { "@type": "Organization", name: NOMBRE_INSTITUCION },
     publisher: { "@type": "Organization", name: NOMBRE_INSTITUCION },
     mainEntityOfPage: urlAbsoluta(`/noticias/${n.id}`),
-    ...(n.imagenUrl
-      ? { image: n.imagenUrl.startsWith("http") ? n.imagenUrl : urlAbsoluta(n.imagenUrl) }
+    ...(imgNormalizada
+      ? { image: imgNormalizada.startsWith("http") ? imgNormalizada : urlAbsoluta(imgNormalizada) }
       : {}),
     isPartOf: { "@type": "WebSite", name: NOMBRE_SITIO, url: urlAbsoluta("/titulados") },
   };
@@ -168,16 +168,7 @@ export default async function NoticiaDetallePage({ params }: { params: { id: str
             <h2 className="text-base font-black uppercase tracking-widest text-[#0f2d52] dark:text-white mb-5">
               Descripción {n.categoria === "convocatoria" ? "de la convocatoria" : "completa"}
             </h2>
-            <div className="space-y-4">
-              {parrafos.map((p, i) => (
-                <p
-                  key={i}
-                  className="text-[15px] leading-relaxed text-slate-600 dark:text-slate-300"
-                >
-                  {p}
-                </p>
-              ))}
-            </div>
+            <ContenidoNoticia contenido={n.cuerpo} />
           </div>
         </article>
       </div>
